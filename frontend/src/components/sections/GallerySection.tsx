@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Image as ImageIcon, BookOpen, X, Expand, ExternalLink, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SectionHeader } from '../ui/Shared';
+import { CloudImage } from '../ui/CloudImage';
 import { PhotoStreamLoop } from '../ui/PhotoStreamLoop';
 import { Magazine } from '../../types';
 import { valoAudio } from '../../utils/audio';
@@ -311,9 +312,10 @@ export const GallerySection: React.FC = () => {
     >
       {/* Magazine Cover */}
       <div className="relative aspect-[3/4] overflow-hidden bg-black/40">
-        <img 
+        <CloudImage 
           src={mag.coverImage} 
           alt={mag.title} 
+          maxWidth={900}
           className="w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105"
           referrerPolicy="no-referrer"
         />
@@ -609,9 +611,10 @@ export const GallerySection: React.FC = () => {
                     key={idx}
                     className="w-full h-full flex-shrink-0 flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing"
                   >
-                    <img
+                    <CloudImage
                       src={img}
                       alt={`Gallery photo ${idx + 1}`}
+                      maxWidth={1920}
                       className="max-w-full max-h-full w-auto h-auto object-contain clip-path-valo border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] pointer-events-none select-none"
                       referrerPolicy="no-referrer"
                       draggable={false}

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Achievement, SubEvent } from '../../types';
 import { SectionHeader, ValoButton } from '../ui/Shared';
+import { CloudImage } from '../ui/CloudImage';
 import { valoAudio } from '../../utils/audio';
 
 
@@ -282,9 +283,10 @@ const TimelineRow: React.FC<TimelineRowProps> = ({
               {/* Image Preview Thumbnail - always clearly visible */}
               {ach.image && (
                 <div className="mt-4 relative aspect-[16/9] w-full overflow-hidden clip-path-valo border border-white/15 group-hover:border-valo-green/50 transition-colors bg-black/40">
-                  <img
+                  <CloudImage
                     src={ach.image}
                     alt={ach.title}
+                    maxWidth={900}
                     className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
@@ -382,9 +384,10 @@ const TimelineRow: React.FC<TimelineRowProps> = ({
                       
                       {sub.image && (
                         <div className="w-full h-24 mb-3 overflow-hidden clip-path-valo relative">
-                          <img 
+                          <CloudImage 
                             src={sub.image} 
                             alt={sub.title} 
+                            maxWidth={700}
                             className="w-full h-full object-cover opacity-60 group-hover/sub:scale-105 group-hover/sub:opacity-85 transition-all duration-500" 
                             referrerPolicy="no-referrer"
                           />
@@ -545,9 +548,10 @@ const MobileTimelinePathway: React.FC<MobileTimelinePathwayProps> = ({
                   {/* Image Preview Thumbnail */}
                   {ach.image && (
                     <div className="mt-3 relative aspect-[16/9] w-full overflow-hidden clip-path-valo border border-white/10 group-hover:border-valo-green/40 transition-colors bg-black/60">
-                      <img
+                      <CloudImage
                         src={ach.image}
                         alt={ach.title}
+                        maxWidth={900}
                         className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                         referrerPolicy="no-referrer"
                         loading="lazy"
@@ -879,11 +883,12 @@ export const AchievementsSection: React.FC = () => {
                 
                 {/* Visual Dossier Banner (Clean image display with no vignette or watermark overlay) */}
                 {selectedDossier.image && (
-                  <div className="h-64 md:h-auto min-h-[320px] relative overflow-hidden bg-black/60 flex items-center justify-center p-2">
-                    <img 
+                  <div className="h-64 md:h-full min-h-[300px] relative overflow-hidden">
+                    <CloudImage 
                       src={selectedDossier.image} 
                       alt={selectedDossier.title}
-                      className="w-full h-full max-h-[500px] object-contain"
+                      maxWidth={1600}
+                      className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
                     />
                   </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Menu, X, Calendar, Award, Users, Image as ImageIcon, UserPlus, MessageSquare } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { CloudImage } from '../ui/CloudImage';
 
 const NavIcon = ({ icon: Icon, href, tooltip, isActive }: { icon: any, href: string, tooltip: string, isActive?: boolean }) => (
   <Link 
@@ -105,9 +106,10 @@ export const Navbar: React.FC = () => {
           className="flex items-center gap-2.5 group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-full bg-white p-0.5 border border-valo-green/60 shadow-[0_0_8px_rgba(22,255,141,0.4)] flex items-center justify-center shrink-0">
-            <img
+            <CloudImage
               src="/assets/favicon.png"
               alt="Greenovation Logo"
+              maxWidth={128}
               className="w-full h-full object-contain"
             />
           </div>

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Twitter, Linkedin, Github, Instagram, Globe, Mail, Facebook, Youtube, Users } from 'lucide-react';
 import { Member } from '../../types';
 import { SectionHeader } from '../ui/Shared';
+import { CloudImage } from '../ui/CloudImage';
 
 const socialIconMap: Record<string, React.FC<any>> = {
   linkedin: Linkedin,
@@ -30,9 +31,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, hideDetails }) =
       className="group relative h-full flex flex-col"
     >
       <div className="relative aspect-square overflow-hidden clip-path-valo valo-border group-hover:valo-border-active transition-all">
-        <img 
+        <CloudImage 
           src={member.image} 
           alt={member.name}
+          maxWidth={700}
           className="w-full h-full object-cover transition-all duration-500"
           referrerPolicy="no-referrer"
         />

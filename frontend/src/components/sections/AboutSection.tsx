@@ -1,4 +1,5 @@
 import React from 'react';
+import { CloudImage } from '../ui/CloudImage';
 
 export const AboutSection: React.FC = () => {
   return (
@@ -29,10 +30,11 @@ export const AboutSection: React.FC = () => {
           </div>
           <div className="relative group">
             <div className="absolute inset-0 bg-valo-green/10 clip-path-valo blur-3xl group-hover:bg-valo-green/20 transition-all" />
-            <div className="relative bg-valo-dark p-2 clip-path-valo valo-border">
-              <img
-                src="/images/gallery/DSC03354.JPG.jpeg"
-                className="w-full h-full object-cover clip-path-valo transition-all duration-700 hover:scale-105"
+            <div className="relative bg-valo-dark p-2 clip-path-valo valo-border overflow-hidden">
+              <CloudImage
+                src="/images/gallery/gallery-04.jpeg"
+                maxWidth={1200}
+                className="w-full h-full object-cover clip-path-valo transition-transform duration-700 ease-out group-hover:scale-105"
                 alt="Greenovation Initiatives"
                 referrerPolicy="no-referrer"
               />

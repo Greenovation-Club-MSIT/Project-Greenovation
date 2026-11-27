@@ -1,0 +1,505 @@
+{
+  "cloudName": "xlpypgef",
+  "assets": {
+    "/assets/favicon.png": {
+      "publicId": "gcmsit/assets/favicon",
+      "version": 1795801351,
+      "hash": "62837856b2fcf2450c9af56f97ce4ffb4ae7dc80"
+    },
+    "/assets/iic_logo.png": {
+      "publicId": "gcmsit/assets/iic_logo",
+      "version": 1795801351,
+      "hash": "b3ab9eeaa1a3b11f50eaa285a12adf87bd7f9781"
+    },
+    "/assets/logo.png": {
+      "publicId": "gcmsit/assets/logo",
+      "version": 1795801351,
+      "hash": "125ea6648a2aec7de3d994105277d354a0fc77bb"
+    },
+    "/assets/msit_logo.png": {
+      "publicId": "gcmsit/assets/msit_logo",
+      "version": 1795801352,
+      "hash": "194d4132a460becac7b084aa5c1b8b925514deda"
+    },
+    "/assets/sdg_logo.png": {
+      "publicId": "gcmsit/assets/sdg_logo",
+      "version": 1795801351,
+      "hash": "4a3f4acd041227c4b8b6ccf966d2778dfa513a51"
+    },
+    "/assets/switchon_logo.png": {
+      "publicId": "gcmsit/assets/switchon_logo",
+      "version": 1795801351,
+      "hash": "74204fb6b431c11711af2efa299d3f0d43e659bf"
+    },
+    "/images/achievements/1.jpeg": {
+      "publicId": "gcmsit/images/achievements/1",
+      "version": 1795801334,
+      "hash": "12493f1be3243d1cca3aa0f0303cff975a265be7"
+    },
+    "/images/achievements/2.jpeg": {
+      "publicId": "gcmsit/images/achievements/2",
+      "version": 1795801334,
+      "hash": "9027f80fae3a30a2eab0713e72918323e1aacce1"
+    },
+    "/images/achievements/3.jpeg": {
+      "publicId": "gcmsit/images/achievements/3",
+      "version": 1795801335,
+      "hash": "786c2a407eda731986cb00773c89b323df5cb20c"
+    },
+    "/images/achievements/4.jpeg": {
+      "publicId": "gcmsit/images/achievements/4",
+      "version": 1795801335,
+      "hash": "5f04e0ce1da025895463084a94e52b19f4fa95ab"
+    },
+    "/images/achievements/5.jpg": {
+      "publicId": "gcmsit/images/achievements/5",
+      "version": 1795801335,
+      "hash": "925ac3b89e50f68d066c1e6c5cb8425b33f180dd"
+    },
+    "/images/achievements/6.jpeg": {
+      "publicId": "gcmsit/images/achievements/6",
+      "version": 1795801335,
+      "hash": "b1b52d69ddbc2a6b750a104ee3541b59feda40d3"
+    },
+    "/images/events/Clean Air.jpeg": {
+      "publicId": "gcmsit/images/events/Clean_Air",
+      "version": 1795801336,
+      "hash": "cae2d7b0804459d90494cc985f49ecd8890ca3d9"
+    },
+    "/images/events/cleanup_drive.jpg": {
+      "publicId": "gcmsit/images/events/cleanup_drive",
+      "version": 1795801336,
+      "hash": "75e2e4b89e2cd8a2393cf5d3d250155d0bb5463f"
+    },
+    "/images/events/Eco Conscious.jpeg": {
+      "publicId": "gcmsit/images/events/Eco_Conscious",
+      "version": 1795801336,
+      "hash": "1a7f4c61ed535828abde30e3a49e8a25861b67e9"
+    },
+    "/images/events/eco_summit.jpg": {
+      "publicId": "gcmsit/images/events/eco_summit",
+      "version": 1795801336,
+      "hash": "b7c6b38fffc5fd78bf8d41d57dc249346c32d47e"
+    },
+    "/images/events/Gracias.jpeg": {
+      "publicId": "gcmsit/images/events/Gracias",
+      "version": 1795801336,
+      "hash": "2256a45b3ff904ea70f6fee8b354b49fe86e251f"
+    },
+    "/images/events/Handicrafts.jpeg": {
+      "publicId": "gcmsit/images/events/Handicrafts",
+      "version": 1795801337,
+      "hash": "a9c3b110126a75d848506a2935e2784d2230b5ab"
+    },
+    "/images/events/Innovate2.0.jpg": {
+      "publicId": "gcmsit/images/events/Innovate2_0",
+      "version": 1795801336,
+      "hash": "9b6470b4eafa098f2c792ef887326e545837f122"
+    },
+    "/images/events/Orientation.jpeg": {
+      "publicId": "gcmsit/images/events/Orientation",
+      "version": 1795801336,
+      "hash": "bef267dc6e0d838b502f1ea25d9752cad965d76c"
+    },
+    "/images/events/Prakriti.jpeg": {
+      "publicId": "gcmsit/images/events/Prakriti",
+      "version": 1795801337,
+      "hash": "bc342dc86ee8501bf82b7fd202bb1677ef3877e7"
+    },
+    "/images/events/Prakriti2.0.jpeg": {
+      "publicId": "gcmsit/images/events/Prakriti2_0",
+      "version": 1795801337,
+      "hash": "4af662adc787c89429b4f9bd3b6d124e509a3800"
+    },
+    "/images/events/solar_workshop.jpg": {
+      "publicId": "gcmsit/images/events/solar_workshop",
+      "version": 1795801337,
+      "hash": "1d2918aaa755427aa6f9113b8822cac9fa4f81b6"
+    },
+    "/images/gallery/gallery-01.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-01",
+      "version": 1795801340,
+      "hash": "60e1de51f4fbfb381eb87532eb98b2a9bde20023"
+    },
+    "/images/gallery/gallery-02.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-02",
+      "version": 1795801340,
+      "hash": "4f0cbd65e4787ea3ac9f7fb6b2cd506c094e8910"
+    },
+    "/images/gallery/gallery-03.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-03",
+      "version": 1795801340,
+      "hash": "d3eb84fe9ea2f496ac5301be2e038ae81d658473"
+    },
+    "/images/gallery/gallery-04.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-04",
+      "version": 1795801340,
+      "hash": "b7acfb629e2ff965ab04b78ab7d820e8770e047d"
+    },
+    "/images/gallery/gallery-05.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-05",
+      "version": 1795801340,
+      "hash": "c6e6f3d25252425fcad25eefdc23145d8e361b2f"
+    },
+    "/images/gallery/gallery-06.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-06",
+      "version": 1795801341,
+      "hash": "ca0785ed4fec33f034b4ecf9d2b6a7cbc6b86a2f"
+    },
+    "/images/gallery/gallery-07.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-07",
+      "version": 1795801341,
+      "hash": "cc7d87a8fd53fe951428d60d26aed450a55cdafd"
+    },
+    "/images/gallery/gallery-08.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-08",
+      "version": 1795801341,
+      "hash": "ba967820f7f8fe838a25da95ee10de0d63586964"
+    },
+    "/images/gallery/gallery-09.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-09",
+      "version": 1795801341,
+      "hash": "f25a39803f544b9f10b8ae2a4df7d1bc23255013"
+    },
+    "/images/gallery/gallery-10.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-10",
+      "version": 1795801341,
+      "hash": "9e481e5d7fb0ce7eb68c5452ba425ab57b797558"
+    },
+    "/images/gallery/gallery-11.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-11",
+      "version": 1795801342,
+      "hash": "9cf4ae634455829597e33f24df16e67f9bb6bd32"
+    },
+    "/images/gallery/gallery-12.jpeg": {
+      "publicId": "gcmsit/images/gallery/gallery-12",
+      "version": 1795801342,
+      "hash": "ccf6aed0b43fbdded812a958063a5d5c609a4d24"
+    },
+    "/images/members/Adrija Paul.jpeg": {
+      "publicId": "gcmsit/images/members/Adrija_Paul",
+      "version": 1795801342,
+      "hash": "e3a5f71ddfef7ae62aa68441275be7774f308680"
+    },
+    "/images/members/Adrish Sarkar.jpg": {
+      "publicId": "gcmsit/images/members/Adrish_Sarkar",
+      "version": 1795801342,
+      "hash": "35b9b38bfa8340b9da6d596184b4600e8d2c98c0"
+    },
+    "/images/members/Adrito Bhowmick.jpg": {
+      "publicId": "gcmsit/images/members/Adrito_Bhowmick",
+      "version": 1795801342,
+      "hash": "8241942a5717059b64a7d985d2996e0e9425b769"
+    },
+    "/images/members/Akangsha Bhuniya.jpeg": {
+      "publicId": "gcmsit/images/members/Akangsha_Bhuniya",
+      "version": 1795801343,
+      "hash": "ff146b41b6695ca7168ea107dfcb0ba14c9b6f61"
+    },
+    "/images/members/Aliv Banerjee.jpeg": {
+      "publicId": "gcmsit/images/members/Aliv_Banerjee",
+      "version": 1795801343,
+      "hash": "60600af845de002932ed9dd24cbf15e43eb53fd2"
+    },
+    "/images/members/Ankit Mondal.jpg": {
+      "publicId": "gcmsit/images/members/Ankit_Mondal",
+      "version": 1795801343,
+      "hash": "1d0d8a8e003b59e9d0dd0589d1e46755e4685fc9"
+    },
+    "/images/members/Anushka Pain.jpg": {
+      "publicId": "gcmsit/images/members/Anushka_Pain",
+      "version": 1795801343,
+      "hash": "a21630b2f77ee0850cb974801b2889a897fba222"
+    },
+    "/images/members/Anwesha Chowdhury.jpg": {
+      "publicId": "gcmsit/images/members/Anwesha_Chowdhury",
+      "version": 1795801343,
+      "hash": "21f21b5e432e28edba47a7ce3a52a632bc13912f"
+    },
+    "/images/members/Arghya Ghosh.jpg": {
+      "publicId": "gcmsit/images/members/Arghya_Ghosh",
+      "version": 1795801343,
+      "hash": "6409f018f69440d08573f9c750ed3fdbfcc8c3da"
+    },
+    "/images/members/Arghya Mitra.jpeg": {
+      "publicId": "gcmsit/images/members/Arghya_Mitra",
+      "version": 1795801343,
+      "hash": "6bd2114cc5358361fa9da1f92a9ddda264276029"
+    },
+    "/images/members/Arpan Pattanayak.jpg": {
+      "publicId": "gcmsit/images/members/Arpan_Pattanayak",
+      "version": 1795801343,
+      "hash": "5adec74f5fc69ff4d25fa7faffebed7f59b18adb"
+    },
+    "/images/members/Avik Bhattacharya.jpg": {
+      "publicId": "gcmsit/images/members/Avik_Bhattacharya",
+      "version": 1795801344,
+      "hash": "b81636aa80470a3304a0eb15b73a2ecc65e9a9d1"
+    },
+    "/images/members/Avilash Bhowmick.jpg": {
+      "publicId": "gcmsit/images/members/Avilash_Bhowmick",
+      "version": 1795801344,
+      "hash": "9d7c7e55eae241240c22c14fd9552036ed23fe5c"
+    },
+    "/images/members/Bidisha Nandi.PNG": {
+      "publicId": "gcmsit/images/members/Bidisha_Nandi",
+      "version": 1795801344,
+      "hash": "95f803f5876a72139d813841047b95537691a2d7"
+    },
+    "/images/members/Debaditya Sarkar.jpeg": {
+      "publicId": "gcmsit/images/members/Debaditya_Sarkar",
+      "version": 1795801344,
+      "hash": "e6529569d17d7003c8c8c0ccc0b767c4349bf398"
+    },
+    "/images/members/Debarshi Ghosh.jpeg": {
+      "publicId": "gcmsit/images/members/Debarshi_Ghosh",
+      "version": 1795801344,
+      "hash": "efb156d96d5f7e0139535211288c8a727d8a4e1f"
+    },
+    "/images/members/Devayudh Chatterjee.jpg": {
+      "publicId": "gcmsit/images/members/Devayudh_Chatterjee",
+      "version": 1795801344,
+      "hash": "369fd49a6c475474f67a7a74544db8c4e49ae089"
+    },
+    "/images/members/Dr. Anjan Roy.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Anjan_Roy",
+      "version": 1795801344,
+      "hash": "5c7c012daf1e4b7b4c2edf42bc31ff6f232753a0"
+    },
+    "/images/members/Dr. Biswajit Thakur.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Biswajit_Thakur",
+      "version": 1795801345,
+      "hash": "5bc3a03b4a9af819ad6e3e1209df30180d4c137d"
+    },
+    "/images/members/Dr. Manash Chanda.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Manash_Chanda",
+      "version": 1795801345,
+      "hash": "6cf7f4155e516c522554504483dc36206e495aa9"
+    },
+    "/images/members/Dr. Sheak Hasim.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Sheak_Hasim",
+      "version": 1795801345,
+      "hash": "f692ca40af2b29a6572fa014cba09cee90149dd8"
+    },
+    "/images/members/Dr. Shukhendu Jana.jpg": {
+      "publicId": "gcmsit/images/members/Dr_Shukhendu_Jana",
+      "version": 1795801345,
+      "hash": "590409cfac7a21b2717952d521cd70293d4a3ee9"
+    },
+    "/images/members/Dr. Subhrapratim Nath.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Subhrapratim_Nath",
+      "version": 1795801345,
+      "hash": "bb92dd27a2bb67f655df88219fe09bffe80dfaf8"
+    },
+    "/images/members/Dr. Sudip Dogra.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Sudip_Dogra",
+      "version": 1795801345,
+      "hash": "f9b3d88d18d6a3e9ef285d8b9359ed09f52891db"
+    },
+    "/images/members/Dr. Sushanta Kumar Bhattacharya.jpeg": {
+      "publicId": "gcmsit/images/members/Dr_Sushanta_Kumar_Bhattacharya",
+      "version": 1795801345,
+      "hash": "30b11457e8f954c092924da4bf8a88c3298bdbbb"
+    },
+    "/images/members/Dr. Utpal Gangopadhyay.jpg": {
+      "publicId": "gcmsit/images/members/Dr_Utpal_Gangopadhyay",
+      "version": 1795801345,
+      "hash": "f9a0e798e1941af898172d9e7e855dc22468e8d4"
+    },
+    "/images/members/Jash Saha.jpg": {
+      "publicId": "gcmsit/images/members/Jash_Saha",
+      "version": 1795801346,
+      "hash": "58be56e2cfc5ebd0e50d61150162c452cc6bd7dd"
+    },
+    "/images/members/Jyoti Kumari Shaw.jpg": {
+      "publicId": "gcmsit/images/members/Jyoti_Kumari_Shaw",
+      "version": 1795801346,
+      "hash": "7c906b50bc15c4b0cf20173408f97104ac5c5df8"
+    },
+    "/images/members/Kathakali Naskar.jpeg": {
+      "publicId": "gcmsit/images/members/Kathakali_Naskar",
+      "version": 1795801346,
+      "hash": "8090487643a077ad8baeb9eef216839746088643"
+    },
+    "/images/members/Kaustav Ghosh Hazra.jpeg": {
+      "publicId": "gcmsit/images/members/Kaustav_Ghosh_Hazra",
+      "version": 1795801346,
+      "hash": "5eb9fb9aa1c5ed64c9ed9cbc9208d408575ac6ad"
+    },
+    "/images/members/Mahima Banerjee.jpg": {
+      "publicId": "gcmsit/images/members/Mahima_Banerjee",
+      "version": 1795801346,
+      "hash": "cff65372beff777478508ff9cf5c5d0a97e693bf"
+    },
+    "/images/members/man_buffer.jpg": {
+      "publicId": "gcmsit/images/members/man_buffer",
+      "version": 1795801346,
+      "hash": "e294183578e4a0d24505568c60340351690e7cf7"
+    },
+    "/images/members/Moyukjyoti Dasgupta.jpg": {
+      "publicId": "gcmsit/images/members/Moyukjyoti_Dasgupta",
+      "version": 1795801347,
+      "hash": "9845de38d909481f6775942205e22e79258b1ea4"
+    },
+    "/images/members/Namrata Sinha Roy.jpg": {
+      "publicId": "gcmsit/images/members/Namrata_Sinha_Roy",
+      "version": 1795801347,
+      "hash": "bff58409b3fc2715c02af65a7c752168b4bf7bfb"
+    },
+    "/images/members/Nayanika Halder.jpg": {
+      "publicId": "gcmsit/images/members/Nayanika_Halder",
+      "version": 1795801347,
+      "hash": "e0ae45615cad4d4f0c91c60f0b1d6b0831ebe700"
+    },
+    "/images/members/Poulami Roy.jpg": {
+      "publicId": "gcmsit/images/members/Poulami_Roy",
+      "version": 1795801347,
+      "hash": "4d74809e2e99e46169fa50969459205cf8ed67c9"
+    },
+    "/images/members/Priyanka Jha.jpg": {
+      "publicId": "gcmsit/images/members/Priyanka_Jha",
+      "version": 1795801347,
+      "hash": "11e2a54ebd749c82e22cb8f36fc81254fdca1fb1"
+    },
+    "/images/members/Pushkar Pan.jpg": {
+      "publicId": "gcmsit/images/members/Pushkar_Pan",
+      "version": 1795801347,
+      "hash": "c45157dda9afce4b7ea30bef21488f2e36e64c55"
+    },
+    "/images/members/Rajashree Karmakar.jpg": {
+      "publicId": "gcmsit/images/members/Rajashree_Karmakar",
+      "version": 1795801347,
+      "hash": "ef5931f110afcbb78e56f3e7f50f02197e41795f"
+    },
+    "/images/members/Raunak Das.jpg": {
+      "publicId": "gcmsit/images/members/Raunak_Das",
+      "version": 1795801347,
+      "hash": "e10fc47a75f2796f9d5d4f9283cdd20f6c5fc8c0"
+    },
+    "/images/members/Rohan Ghosh.jpg": {
+      "publicId": "gcmsit/images/members/Rohan_Ghosh",
+      "version": 1795801347,
+      "hash": "6871850939ec03bc66f661449767fb878e7a45f4"
+    },
+    "/images/members/Rupak Mondal.jpeg": {
+      "publicId": "gcmsit/images/members/Rupak_Mondal",
+      "version": 1795801348,
+      "hash": "3d110a0fc7ef1685931cb36ec291669724501285"
+    },
+    "/images/members/Rupankan Hazra.jpg": {
+      "publicId": "gcmsit/images/members/Rupankan_Hazra",
+      "version": 1795801348,
+      "hash": "292ae3ab1c61f03256ca0932ddaf45783bbe545b"
+    },
+    "/images/members/Rupankar Pal.jpg": {
+      "publicId": "gcmsit/images/members/Rupankar_Pal",
+      "version": 1795801348,
+      "hash": "aae45761bdc46d04a8c77ccb66d0e723e6f1263a"
+    },
+    "/images/members/Samapti Sahoo.jpg": {
+      "publicId": "gcmsit/images/members/Samapti_Sahoo",
+      "version": 1795801348,
+      "hash": "732c957b497cc299db8cf13c9e854bd78ecc9af1"
+    },
+    "/images/members/Samridha Banerjee.jpg": {
+      "publicId": "gcmsit/images/members/Samridha_Banerjee",
+      "version": 1795801348,
+      "hash": "49da7f431dae1356fe19cbe9dd386e095a695781"
+    },
+    "/images/members/Sanchita Saha.jpg": {
+      "publicId": "gcmsit/images/members/Sanchita_Saha",
+      "version": 1795801349,
+      "hash": "29221252d83c429919d8a1c55c76c835050fe82b"
+    },
+    "/images/members/Saptak Mondal.jpg": {
+      "publicId": "gcmsit/images/members/Saptak_Mondal",
+      "version": 1795801349,
+      "hash": "cbc96dc4a21d8ec26eb9d1a96a17b442dbaf9ee8"
+    },
+    "/images/members/Satarupa Dey.jpg": {
+      "publicId": "gcmsit/images/members/Satarupa_Dey",
+      "version": 1795801349,
+      "hash": "9495f1be5a08940cecf7d58610d4ec5ceaf66c3a"
+    },
+    "/images/members/Sayan Kumar Pal.jpg": {
+      "publicId": "gcmsit/images/members/Sayan_Kumar_Pal",
+      "version": 1795801349,
+      "hash": "ff3ea45cf9bb07fdde1d077c99d8b6ac125c9b5a"
+    },
+    "/images/members/Sayantan Pal.jpeg": {
+      "publicId": "gcmsit/images/members/Sayantan_Pal",
+      "version": 1795801349,
+      "hash": "e462929d97ac621539d5c316ca4be4da0e662836"
+    },
+    "/images/members/Shahana Sengupta.jpeg": {
+      "publicId": "gcmsit/images/members/Shahana_Sengupta",
+      "version": 1795801349,
+      "hash": "69e7060ccc8ec60fbe5514c3d6dae525bbd35006"
+    },
+    "/images/members/Shiny Priya.jpg": {
+      "publicId": "gcmsit/images/members/Shiny_Priya",
+      "version": 1795801349,
+      "hash": "22599c2c9e92d427738da81d693464c20799e570"
+    },
+    "/images/members/Shuvajit Samanta.jpg": {
+      "publicId": "gcmsit/images/members/Shuvajit_Samanta",
+      "version": 1795801349,
+      "hash": "c6e08b8d93b32c3458ed58226575598cdb11c59b"
+    },
+    "/images/members/Soumik Rakshit.jpg": {
+      "publicId": "gcmsit/images/members/Soumik_Rakshit",
+      "version": 1795801349,
+      "hash": "ff36e9d90810c59e3f8fd71351292b82fc3b73ff"
+    },
+    "/images/members/Sovanjana Ganguly.jpg": {
+      "publicId": "gcmsit/images/members/Sovanjana_Ganguly",
+      "version": 1795801349,
+      "hash": "88aaba1954fd9c652ff739ec292619edc480d37d"
+    },
+    "/images/members/Srijita Mondal.jpg": {
+      "publicId": "gcmsit/images/members/Srijita_Mondal",
+      "version": 1795801350,
+      "hash": "f99fa77efaf807e9e539a3838a10e09388f31669"
+    },
+    "/images/members/Supratik Saha.jpg": {
+      "publicId": "gcmsit/images/members/Supratik_Saha",
+      "version": 1795801350,
+      "hash": "906852ae78ac448ea9025d518dab40a16a5fe30d"
+    },
+    "/images/members/Tanisha Roy.jpg": {
+      "publicId": "gcmsit/images/members/Tanisha_Roy",
+      "version": 1795801350,
+      "hash": "f140799fc16986a5f7e7a506a73826c33527832a"
+    },
+    "/images/members/Ushashi Saha.jpg": {
+      "publicId": "gcmsit/images/members/Ushashi_Saha",
+      "version": 1795801350,
+      "hash": "4459681c786ab1f3ab7b1d9bb5212e676ed0b8aa"
+    },
+    "/images/members/woman_buffer.jpg": {
+      "publicId": "gcmsit/images/members/woman_buffer",
+      "version": 1795801350,
+      "hash": "de02fe47d57f33efc202a10f5b0c61ced513443b"
+    },
+    "/images/publications/annual_report_2023_2024_cover.jpg": {
+      "publicId": "gcmsit/images/publications/annual_report_2023_2024_cover",
+      "version": 1795801350,
+      "hash": "43b533c9c5bd9167784528a95579aabac3a7763c"
+    },
+    "/images/publications/magazine_vol2_cover.jpg": {
+      "publicId": "gcmsit/images/publications/magazine_vol2_cover",
+      "version": 1795801351,
+      "hash": "611c1fdb30d098f915936ea5e831bba1276e1738"
+    },
+    "/images/publications/magazine_vol3_cover.jpg": {
+      "publicId": "gcmsit/images/publications/magazine_vol3_cover",
+      "version": 1795801351,
+      "hash": "22f5d912777e38e8bc925280eb0f6596c2b087c2"
+    },
+    "/images/publications/magazine_vol4_cover.jpg": {
+      "publicId": "gcmsit/images/publications/magazine_vol4_cover",
+      "version": 1795801351,
+      "hash": "44ef94808ea1edf1262f84e81c256b4ac3dfc675"
+    }
+  }
+}
