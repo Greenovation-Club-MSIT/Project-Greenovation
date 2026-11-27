@@ -55,7 +55,7 @@ export function getCloudinaryUrl(
   if (!entry?.publicId) return null;
 
   const transforms = [
-    'f_auto',
+    'f_avif',
     `q_${options.quality || 'auto:best'}`,
     options.maxWidth ? `c_limit,w_${options.maxWidth}` : null,
   ]

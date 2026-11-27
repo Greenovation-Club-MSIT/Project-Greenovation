@@ -30,7 +30,7 @@ const ConveyorRow: React.FC<ConveyorRowProps> = ({
   const loopImages = images.length > 0 ? [...images, ...images, ...images] : [];
   const singleSetWidth = images.length * (itemMetrics.width + itemMetrics.gap);
 
-  const baseSpeed = direction * 1.0;
+  const baseSpeed = direction * 0.6;
   const offsetRef = useRef(0);
   const velocityRef = useRef(baseSpeed);
 
@@ -54,7 +54,7 @@ const ConveyorRow: React.FC<ConveyorRowProps> = ({
 
       if (!isModalOpenRef.current && setW > 0) {
         if (!isPointerDownRef.current) {
-          const targetCruise = isHoveredRef.current ? direction * 0.35 : baseSpeed;
+          const targetCruise = isHoveredRef.current ? direction * 0.2 : baseSpeed;
           velocityRef.current = velocityRef.current * 0.95 + targetCruise * 0.05;
           offsetRef.current += velocityRef.current;
         }

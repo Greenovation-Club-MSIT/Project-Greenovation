@@ -138,14 +138,18 @@ export const GallerySection: React.FC = () => {
   const lastDragTimeRef = useRef(0);
   const dragVelocityRef = useRef(0);
   const isHorizontalSwipeRef = useRef<boolean | null>(null);
+  const isModalDraggingRef = useRef(false);
+  const modalDragOffsetRef = useRef(0);
 
   const handleModalPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || galleryImages.length <= 1) return;
+    if (e.button !== 0 || galleryImages.length <= 1 || window.innerWidth >= 768) return;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     lastDragXRef.current = e.clientX;
     lastDragTimeRef.current = Date.now();
     dragVelocityRef.current = 0;
     isHorizontalSwipeRef.current = null;
+    isModalDraggingRef.current = false;
+    modalDragOffsetRef.current = 0;
     setIsModalDragging(false);
   };
 
@@ -159,6 +163,7 @@ export const GallerySection: React.FC = () => {
       if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) {
         isHorizontalSwipeRef.current = Math.abs(deltaX) > Math.abs(deltaY);
         if (isHorizontalSwipeRef.current) {
+          isModalDraggingRef.current = true;
           setIsModalDragging(true);
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -176,13 +181,14 @@ export const GallerySection: React.FC = () => {
       lastDragTimeRef.current = now;
 
       let offset = deltaX;
-      //Rubber band resistance at ends
+      // Elastic resistance at ends
       if (currentIndex === 0 && deltaX > 0) {
-        offset = deltaX * 0.3;
+        offset = deltaX * 0.25;
       } else if (currentIndex === galleryImages.length - 1 && deltaX < 0) {
-        offset = deltaX * 0.3;
+        offset = deltaX * 0.25;
       }
 
+      modalDragOffsetRef.current = offset;
       setDragX(offset);
     }
   };
@@ -196,24 +202,27 @@ export const GallerySection: React.FC = () => {
       }
     } catch (_) {}
 
-    if (isModalDragging && isHorizontalSwipeRef.current) {
+    if (isModalDraggingRef.current && isHorizontalSwipeRef.current) {
       const threshold = 45;
       const velocityThreshold = 3.5;
+      const currentOffset = modalDragOffsetRef.current;
       const currentVel = dragVelocityRef.current;
 
       // Swiped Left -> advance to next photo
-      if ((dragX < -threshold || currentVel < -velocityThreshold) && currentIndex < galleryImages.length - 1) {
+      if ((currentOffset < -threshold || currentVel < -velocityThreshold) && currentIndex < galleryImages.length - 1) {
         setSelectedImage(galleryImages[currentIndex + 1]);
-      } 
+      }
       // Swiped Right -> return to previous photo
-      else if ((dragX > threshold || currentVel > velocityThreshold) && currentIndex > 0) {
+      else if ((currentOffset > threshold || currentVel > velocityThreshold) && currentIndex > 0) {
         setSelectedImage(galleryImages[currentIndex - 1]);
       }
-
-      setDragX(0);
-      setIsModalDragging(false);
     }
 
+    // Always snap back cleanly so the slide never stops halfway
+    modalDragOffsetRef.current = 0;
+    isModalDraggingRef.current = false;
+    setDragX(0);
+    setIsModalDragging(false);
     dragStartRef.current = null;
     isHorizontalSwipeRef.current = null;
   };
@@ -564,11 +573,8 @@ export const GallerySection: React.FC = () => {
             className="fixed inset-0 z-[200] flex items-center justify-center p-0 sm:p-6 bg-valo-bg/95 backdrop-blur-xl select-none"
             onClick={() => setSelectedImage(null)}
           >
-            {/* Top Bar HUD / Close button */}
-            <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-[220] pointer-events-none">
-              <div className="font-mono text-xs uppercase tracking-widest text-valo-green bg-[#0e1613]/90 border border-valo-green/30 px-3 py-1.5 clip-path-valo">
-                SECTOR ARCHIVE // {String(currentIndex + 1).padStart(2, '0')} OF {String(galleryImages.length).padStart(2, '0')}
-              </div>
+            {/* Top Bar Close button */}
+            <div className="absolute top-6 left-6 right-6 flex items-center justify-end z-[220] pointer-events-none">
               <button 
                 className="pointer-events-auto bg-[#0e1613]/80 hover:bg-valo-red text-white p-2.5 clip-path-valo border border-white/10 hover:border-valo-red transition-all duration-200 cursor-pointer"
                 onClick={() => setSelectedImage(null)}
@@ -578,12 +584,12 @@ export const GallerySection: React.FC = () => {
               </button>
             </div>
 
-            {/* Left Traverse Arrow */}
+            {/* Left Traverse Arrow (PC / Tablet only) */}
             {currentIndex > 0 && (
               <button
                 onClick={handlePrevImage}
                 aria-label="Previous photo"
-                className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-[220] p-3 sm:p-4 bg-[#0e1613]/85 hover:bg-valo-green text-white hover:text-valo-bg border border-valo-green/30 hover:border-valo-green clip-path-valo transition-all duration-300 shadow-2xl hover:scale-110 active:scale-95 cursor-pointer group"
+                className="hidden md:flex absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-[220] p-3 sm:p-4 bg-[#0e1613]/85 hover:bg-valo-green text-white hover:text-valo-bg border border-valo-green/30 hover:border-valo-green clip-path-valo transition-all duration-300 shadow-2xl hover:scale-110 active:scale-95 cursor-pointer group"
               >
                 <ChevronLeft size={28} className="transition-transform group-hover:-translate-x-0.5" />
               </button>
@@ -591,25 +597,28 @@ export const GallerySection: React.FC = () => {
 
             {/* Center Carousel Track Container */}
             <div 
-              className="relative max-w-5xl w-full h-[75vh] sm:h-[82vh] flex items-center justify-center overflow-hidden touch-none"
+              className="relative max-w-5xl w-full h-[75vh] sm:h-[82vh] flex items-center justify-center overflow-hidden touch-pan-y select-none"
               onPointerDown={handleModalPointerDown}
               onPointerMove={handleModalPointerMove}
               onPointerUp={handleModalPointerUp}
               onPointerCancel={handleModalPointerUp}
               onClick={(e) => e.stopPropagation()}
             >
-              <div 
-                className="flex flex-row w-full h-full"
-                style={{
-                  transform: `translate3d(calc(-${currentIndex * 100}% + ${dragX}px), 0px, 0px)`,
-                  transition: isModalDragging ? 'none' : 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1)',
-                  willChange: 'transform'
+              <motion.div 
+                className="flex flex-row w-full h-full will-change-transform"
+                animate={{
+                  x: dragX !== 0 ? `calc(-${currentIndex * 100}% + ${dragX}px)` : `-${currentIndex * 100}%`
                 }}
+                transition={
+                  isModalDragging
+                    ? { duration: 0, ease: 'linear' }
+                    : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                }
               >
                 {galleryImages.map((img, idx) => (
                   <div 
                     key={idx}
-                    className="w-full h-full flex-shrink-0 flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing"
+                    className="w-full h-full flex-shrink-0 flex items-center justify-center p-2 sm:p-4 cursor-grab active:cursor-grabbing md:cursor-default md:active:cursor-default"
                   >
                     <CloudImage
                       src={img}
@@ -618,19 +627,19 @@ export const GallerySection: React.FC = () => {
                       className="max-w-full max-h-full w-auto h-auto object-contain clip-path-valo border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] pointer-events-none select-none"
                       referrerPolicy="no-referrer"
                       draggable={false}
-                      loading={Math.abs(idx - currentIndex) <= 2 ? 'eager' : 'lazy'}
+                      loading="eager"
                     />
                   </div>
                 ))}
-              </div>
+              </motion.div>
             </div>
 
-            {/* Right Traverse Arrow */}
+            {/* Right Traverse Arrow (PC / Tablet only) */}
             {currentIndex < galleryImages.length - 1 && (
               <button
                 onClick={handleNextImage}
                 aria-label="Next photo"
-                className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-[220] p-3 sm:p-4 bg-[#0e1613]/85 hover:bg-valo-green text-white hover:text-valo-bg border border-valo-green/30 hover:border-valo-green clip-path-valo transition-all duration-300 shadow-2xl hover:scale-110 active:scale-95 cursor-pointer group"
+                className="hidden md:flex absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-[220] p-3 sm:p-4 bg-[#0e1613]/85 hover:bg-valo-green text-white hover:text-valo-bg border border-valo-green/30 hover:border-valo-green clip-path-valo transition-all duration-300 shadow-2xl hover:scale-110 active:scale-95 cursor-pointer group"
               >
                 <ChevronRight size={28} className="transition-transform group-hover:translate-x-0.5" />
               </button>
