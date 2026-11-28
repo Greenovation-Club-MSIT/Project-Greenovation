@@ -110,6 +110,7 @@ export const Navbar: React.FC = () => {
               src="/assets/favicon.png"
               alt="Greenovation Logo"
               maxWidth={128}
+              showLoader={false}
               className="w-full h-full object-contain"
             />
           </div>

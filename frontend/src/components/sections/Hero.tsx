@@ -120,6 +120,7 @@ export const Hero: React.FC = () => {
               <CloudImage
                 src="/assets/logo.png"
                 maxWidth={900}
+                showLoader={false}
                 className="w-[calc(100%-17px)] h-[calc(100%-17px)] relative translate-y-[5px] translate-x-[1px] object-contain scale-[1.18] hover:scale-[1.28] transition-transform duration-500"
                 alt="Greenovation Club Logo"
               />
@@ -140,6 +141,7 @@ export const Hero: React.FC = () => {
               <CloudImage
                 src="/assets/switchon_logo.png"
                 maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="SwitchOn Logo"
               />
@@ -160,6 +162,7 @@ export const Hero: React.FC = () => {
               <CloudImage
                 src="/assets/iic_logo.png"
                 maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="IIC Logo"
               />
@@ -180,6 +183,7 @@ export const Hero: React.FC = () => {
               <CloudImage
                 src="/assets/msit_logo.png"
                 maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="MSIT Logo"
               />
@@ -200,6 +204,7 @@ export const Hero: React.FC = () => {
               <CloudImage
                 src="/assets/sdg_logo.png"
                 maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="SDG Logo"
               />

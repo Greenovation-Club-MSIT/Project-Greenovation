@@ -1,4 +1,5 @@
 {
+  "cloudinaryEnabled": true,
   "recruitment": {
     "isOpen": false,
     "badge": "// INTAKE PROTOCOL LOCKED //",

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import {
   getCloudinaryUrl,
+  isCloudinaryEnabled,
+  subscribeCloudinaryConfig,
   normalizeLocalImagePath,
   CloudinaryTransformOptions,
 } from '../../utils/cloudinary';
@@ -9,33 +11,42 @@ import {
 export interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   maxWidth?: number;
   cloudinaryQuality?: CloudinaryTransformOptions['quality'];
+  showLoader?: boolean;
   showLoaderLabel?: boolean;
 }
 
 /**
- * Renders an image via Cloudinary CDN with automatic format and highest-quality optimization,
- * displays a Valorant-themed green dots buffer animation while loading,
- * and transparently falls back to the local bundled asset if Cloudinary fails or is unavailable.
+ * Renders an image via Cloudinary CDN with automatic AVIF and highest-quality optimization
+ * when Cloudinary rendering is enabled, displays a Valorant-themed green dots buffer animation
+ * while loading, and falls back to the local bundled asset if disabled or unavailable.
  */
 export const CloudImage: React.FC<CloudImageProps> = ({
   src,
   maxWidth,
   cloudinaryQuality = 'auto:best' as CloudinaryTransformOptions['quality'],
+  showLoader = true,
   showLoaderLabel,
   className = '',
   onLoad,
   onError,
   ...rest
 }) => {
+  const [cloudinaryOn, setCloudinaryOn] = useState<boolean>(() => isCloudinaryEnabled());
   const localFallback = normalizeLocalImagePath(src);
-  const cloudinarySrc = getCloudinaryUrl(src, { maxWidth, quality: cloudinaryQuality });
+  const cloudinarySrc = cloudinaryOn
+    ? getCloudinaryUrl(src, { maxWidth, quality: cloudinaryQuality })
+    : null;
   const [useFallback, setUseFallback] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
+    return subscribeCloudinaryConfig(setCloudinaryOn);
+  }, []);
+
+  useEffect(() => {
     setUseFallback(false);
-  }, [src]);
+  }, [src, cloudinaryOn]);
 
   const resolvedSrc = !useFallback && cloudinarySrc ? cloudinarySrc : localFallback;
 
@@ -70,7 +81,7 @@ export const CloudImage: React.FC<CloudImageProps> = ({
 
   return (
     <div className="relative w-full h-full flex items-center justify-center">
-      {isLoading && (
+      {showLoader && isLoading && (
         <div
           aria-label="Loading image"
           className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0a1117]/85 backdrop-blur-sm pointer-events-none select-none"
@@ -118,7 +129,7 @@ export const CloudImage: React.FC<CloudImageProps> = ({
         src={resolvedSrc}
         onLoad={handleLoad}
         onError={handleError}
-        className={`${className}${isLoading ? ' opacity-0' : ''}`}
+        className={`${className}${showLoader && isLoading ? ' opacity-0' : ''}`}
         {...rest}
       />
     </div>
