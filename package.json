@@ -4,8 +4,6 @@
   "private": true,
   "description": "Greenovation Club - Decoupled Frontend & Hardened Flask Custom CMS",
   "scripts": {
-    "postinstall": "npm --prefix frontend install",
-    "prebuild": "npm --prefix frontend install",
     "dev": "npm --prefix frontend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "node -e \"const {spawnSync}=require('child_process'),fs=require('fs'),p=process.platform==='win32'?'backend/.venv/Scripts/python.exe':'backend/.venv/bin/python';const py=fs.existsSync(p)?p:'python';process.exit(spawnSync(py,['backend/app.py'],{stdio:'inherit'}).status??1)\"",
