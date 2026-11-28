@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { ValoButton } from '../ui/Shared';
+import { CloudImage } from '../ui/CloudImage';
 import { Link } from 'react-router-dom';
 
 export const Hero: React.FC = () => {
@@ -116,8 +117,10 @@ export const Hero: React.FC = () => {
               className="absolute inset-0 border border-valo-green/30 rounded-full"
             />
             <div className="w-4/5 h-4/5 bg-white rounded-full shadow-2xl relative overflow-hidden flex items-center justify-center border-4 border-valo-green/50">
-              <img
+              <CloudImage
                 src="/assets/logo.png"
+                maxWidth={900}
+                showLoader={false}
                 className="w-[calc(100%-17px)] h-[calc(100%-17px)] relative translate-y-[5px] translate-x-[1px] object-contain scale-[1.18] hover:scale-[1.28] transition-transform duration-500"
                 alt="Greenovation Club Logo"
               />
@@ -135,8 +138,10 @@ export const Hero: React.FC = () => {
               }}
               className="absolute w-24 h-24 bg-white rounded-full shadow-lg overflow-hidden flex items-center justify-center border-2 border-valo-green/40 z-50 cursor-pointer"
             >
-              <img
+              <CloudImage
                 src="/assets/switchon_logo.png"
+                maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="SwitchOn Logo"
               />
@@ -154,8 +159,10 @@ export const Hero: React.FC = () => {
               }}
               className="absolute w-24 h-24 bg-white rounded-full shadow-lg overflow-hidden flex items-center justify-center border-2 border-valo-green/40 z-50 cursor-pointer"
             >
-              <img
+              <CloudImage
                 src="/assets/iic_logo.png"
+                maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="IIC Logo"
               />
@@ -173,8 +180,10 @@ export const Hero: React.FC = () => {
               }}
               className="absolute w-24 h-24 bg-white rounded-full shadow-lg overflow-hidden flex items-center justify-center border-2 border-valo-green/40 z-50 cursor-pointer"
             >
-              <img
+              <CloudImage
                 src="/assets/msit_logo.png"
+                maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="MSIT Logo"
               />
@@ -192,8 +201,10 @@ export const Hero: React.FC = () => {
               }}
               className="absolute w-24 h-24 bg-white rounded-full shadow-lg overflow-hidden flex items-center justify-center border-2 border-valo-green/40 z-50 cursor-pointer"
             >
-              <img
+              <CloudImage
                 src="/assets/sdg_logo.png"
+                maxWidth={300}
+                showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="SDG Logo"
               />

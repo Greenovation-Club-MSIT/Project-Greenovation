@@ -3,588 +3,834 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Greenovation Club | Content Command Center</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316ff8d' stroke-width='2'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'/><path d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'/></svg>" />
+  <title>Greenovation Club | Tactical Command Center</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #070b09;
-      --card-bg: #0e1612;
-      --card-border: rgba(22, 255, 141, 0.16);
-      --accent: #16ff8d;
-      --accent-glow: rgba(22, 255, 141, 0.28);
-      --danger: #ff4655;
+      --valo-bg: #0f1923;
+      --valo-bg-deep: #0b131b;
+      --valo-dark: #1c2835;
+      --valo-panel: rgba(28, 40, 53, 0.55);
+      --valo-panel-solid: #141f2a;
+      --valo-green: #16ff8d;
+      --valo-green-dim: rgba(22, 255, 141, 0.12);
+      --valo-green-glow: rgba(22, 255, 141, 0.28);
+      --valo-border: rgba(22, 255, 141, 0.25);
+      --valo-red: #ff4655;
+      --valo-amber: #ffb020;
+      --valo-gray: #383e44;
       --text: #ffffff;
       --text-muted: #94a3b8;
-      --input-bg: #070e0a;
+      --text-dim: rgba(255, 255, 255, 0.45);
+      --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      background-color: var(--bg);
+      background-color: var(--valo-bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: var(--font-sans);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+      overflow-x: hidden;
+      position: relative;
     }
 
-    /* Tactical Gatekeeper Lock Screen */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(22, 255, 141, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(22, 255, 141, 0.035) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at top right, rgba(22, 255, 141, 0.07), transparent 45%),
+        radial-gradient(circle at bottom left, rgba(22, 255, 141, 0.04), transparent 45%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--valo-bg-deep); }
+    ::-webkit-scrollbar-thumb { background: rgba(22, 255, 141, 0.25); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--valo-green); }
+
+    /* Tactical Gatekeeper Auth Screen */
     #gatekeeper {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: radial-gradient(circle at center, #122119 0%, #060a08 100%);
+      background:
+        radial-gradient(circle at 50% 30%, rgba(22, 255, 141, 0.12) 0%, transparent 55%),
+        linear-gradient(rgba(22, 255, 141, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(22, 255, 141, 0.04) 1px, transparent 1px),
+        #0b131b;
+      background-size: 100% 100%, 40px 40px, 40px 40px, 100% 100%;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 1.5rem;
-    }
-    .lock-box {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8), 0 0 25px var(--accent-glow);
-      padding: 2.75rem;
-      border-radius: 12px;
-      max-width: 440px;
-      width: 100%;
-      text-align: center;
-    }
-    .badge-tactical {
-      display: inline-block;
-      font-size: 0.7rem;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: rgba(22, 255, 141, 0.1);
-      border: 1px solid var(--card-border);
-      padding: 0.35rem 0.85rem;
-      border-radius: 9999px;
-      font-weight: 700;
-      margin-bottom: 1.25rem;
-    }
-    .lock-title {
-      font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      margin-bottom: 0.5rem;
-    }
-    .lock-sub {
-      color: var(--text-muted);
-      font-size: 0.88rem;
-      margin-bottom: 1.75rem;
-      line-height: 1.5;
-    }
-    .input-passcode {
-      width: 100%;
-      background: var(--input-bg);
-      border: 1px solid var(--card-border);
-      color: #ffffff;
-      font-size: 1rem;
-      padding: 0.85rem 1rem;
-      border-radius: 8px;
-      outline: none;
-      margin-bottom: 1.25rem;
-      text-align: center;
-      letter-spacing: 0.2em;
-    }
-    .input-passcode:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 14px var(--accent-glow);
-    }
-    .btn-action {
-      background: var(--accent);
-      color: #050a07;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-size: 0.88rem;
-      padding: 0.85rem 1.5rem;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      width: 100%;
-      transition: all 0.2s;
-    }
-    .btn-action:hover {
-      opacity: 0.92;
-      box-shadow: 0 0 16px var(--accent-glow);
-    }
-    .error-text {
-      color: var(--danger);
-      font-size: 0.82rem;
-      margin-top: 1rem;
-      min-height: 1.2rem;
-      font-weight: 600;
+      overflow-y: auto;
     }
 
-    /* Header & Navigation */
-    header {
-      background: rgba(14, 22, 18, 0.85);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--card-border);
-      padding: 0.85rem 1.5rem;
+    .lock-box {
+      position: relative;
+      background: rgba(18, 28, 39, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(22, 255, 141, 0.32);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 35px rgba(22, 255, 141, 0.12);
+      padding: 2.25rem 2.25rem 2rem;
+      max-width: 490px;
+      width: 100%;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+    }
+
+    .lock-box::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--valo-green);
+    }
+
+    .auth-header { text-align: center; margin-bottom: 1.4rem; }
+
+    .badge-tactical {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--valo-green);
+      background: rgba(22, 255, 141, 0.08);
+      border: 1px solid rgba(22, 255, 141, 0.3);
+      padding: 0.32rem 0.8rem;
+      font-weight: 700;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+    }
+
+    .badge-super {
+      color: #ffd166;
+      border-color: rgba(255, 209, 102, 0.45);
+      background: rgba(255, 209, 102, 0.1);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--valo-green);
+      box-shadow: 0 0 8px var(--valo-green);
+      animation: pulseGlow 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .lock-title {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      margin: 0.85rem 0 0.3rem;
+    }
+
+    .lock-title span { color: var(--valo-green); }
+
+    .lock-sub {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.4rem;
+      margin-bottom: 1.35rem;
+      background: rgba(11, 19, 27, 0.8);
+      padding: 0.3rem;
+      border: 1px solid rgba(22, 255, 141, 0.18);
+    }
+
+    .auth-mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.58rem 0.4rem;
+      cursor: pointer;
+      transition: all 0.18s;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+    }
+
+    .auth-mode-btn.active {
+      background: var(--valo-green);
+      color: #091219;
+    }
+
+    .auth-field { margin-bottom: 1rem; text-align: left; }
+
+    .auth-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(22, 255, 141, 0.85);
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+    }
+
+    .auth-input {
+      width: 100%;
+      background: var(--valo-bg-deep);
+      border: 1px solid rgba(22, 255, 141, 0.26);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      padding: 0.78rem 0.95rem;
+      outline: none;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .auth-input:focus {
+      border-color: var(--valo-green);
+      box-shadow: 0 0 14px var(--valo-green-glow);
+    }
+
+    .pw-wrap { position: relative; }
+    .pw-toggle {
+      position: absolute;
+      right: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 0.25rem 0.4rem;
+    }
+    .pw-toggle:hover { color: var(--valo-green); }
+
+    .pw-rules {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.3rem 0.6rem;
+      margin-top: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-dim);
+    }
+    .pw-rule.ok { color: var(--valo-green); }
+
+    .btn-action {
+      background: var(--valo-green);
+      color: #091219;
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      padding: 0.9rem 1.5rem;
+      border: none;
+      cursor: pointer;
+      width: 100%;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+      transition: all 0.2s;
+    }
+
+    .btn-action:hover {
+      background: #ece8e1;
+      box-shadow: 0 0 22px var(--valo-green-glow);
+      transform: translateY(-1px);
+    }
+
+    .auth-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+    }
+
+    .auth-link {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-family: inherit;
+      font-size: inherit;
+    }
+    .auth-link:hover { color: var(--valo-green); }
+
+    .error-text {
+      color: var(--valo-red);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      margin-top: 0.9rem;
+      min-height: 1.15rem;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+
+    .success-box {
+      margin-top: 1rem;
+      padding: 0.9rem;
+      background: rgba(22, 255, 141, 0.09);
+      border: 1px solid rgba(22, 255, 141, 0.38);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #e2e8f0;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    /* Header */
+    header {
       position: sticky;
       top: 0;
       z-index: 100;
-    }
-    .brand-group {
+      background: rgba(15, 25, 35, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(22, 255, 141, 0.2);
+      padding: 0.85rem 1.75rem;
       display: flex;
       align-items: center;
-      gap: 0.85rem;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
+
+    .brand-group { display: flex; align-items: center; gap: 0.9rem; }
+
     .brand-icon {
-      width: 36px;
-      height: 36px;
-      background: var(--accent);
-      color: #070b09;
+      width: 40px;
+      height: 40px;
+      background: #ffffff;
+      border: 2px solid rgba(22, 255, 141, 0.65);
+      border-radius: 50%;
+      padding: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 8px;
-      font-weight: 900;
-      font-size: 1.25rem;
+      overflow: hidden;
+      box-shadow: 0 0 14px rgba(22, 255, 141, 0.3);
+      flex-shrink: 0;
     }
+    .brand-icon img { width: 100%; height: 100%; object-fit: contain; }
+
+    .brand-meta { display: flex; flex-direction: column; gap: 0.1rem; }
     .brand-title {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .brand-title span { color: var(--accent); }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-    .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--card-border);
-      color: var(--text-muted);
-      padding: 0.45rem 0.95rem;
-      border-radius: 6px;
-      font-size: 0.78rem;
+      font-family: var(--font-display);
+      font-size: 1.18rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
+      line-height: 1.1;
+    }
+    .brand-title span { color: var(--valo-green); }
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.2em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    /* Super Admin Cloudinary Switch */
+    .cloud-switch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      background: rgba(11, 19, 27, 0.9);
+      border: 1px solid rgba(22, 255, 141, 0.35);
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       cursor: pointer;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+      transition: all 0.2s;
+    }
+    .cloud-switch-btn.off {
+      border-color: rgba(255, 70, 85, 0.45);
+      color: #ff9ca4;
+    }
+    .switch-track {
+      width: 30px;
+      height: 16px;
+      background: rgba(22, 255, 141, 0.25);
+      border: 1px solid var(--valo-green);
+      position: relative;
+      transition: all 0.2s;
+    }
+    .cloud-switch-btn.off .switch-track {
+      background: rgba(255, 70, 85, 0.18);
+      border-color: var(--valo-red);
+    }
+    .switch-thumb {
+      width: 10px;
+      height: 10px;
+      background: var(--valo-green);
+      position: absolute;
+      top: 2px;
+      left: 16px;
+      transition: all 0.2s;
+    }
+    .cloud-switch-btn.off .switch-thumb {
+      left: 2px;
+      background: var(--valo-red);
+    }
+
+    .btn-ghost {
+      background: rgba(17, 28, 38, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-muted);
+      padding: 0.48rem 0.95rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
       transition: all 0.2s;
     }
     .btn-ghost:hover {
-      color: var(--text);
-      border-color: var(--accent);
+      color: var(--valo-green);
+      border-color: var(--valo-green);
+      background: rgba(22, 255, 141, 0.08);
     }
-    .btn-lockout {
-      border-color: rgba(255, 70, 85, 0.35);
-      color: #ff949b;
-    }
+    .btn-lockout { border-color: rgba(255, 70, 85, 0.35); color: #ff949b; }
     .btn-lockout:hover {
-      background: rgba(255, 70, 85, 0.15);
-      border-color: var(--danger);
-      color: var(--danger);
+      background: rgba(255, 70, 85, 0.16);
+      border-color: var(--valo-red);
+      color: var(--valo-red);
     }
 
     /* Metrics Bar */
     .metrics-bar {
+      position: relative;
+      z-index: 10;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 0.75rem;
-      padding: 1.25rem 1.5rem;
-      background: #09100d;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.85rem;
+      padding: 1.25rem 1.75rem;
+      background: rgba(11, 19, 27, 0.7);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
+
     .metric-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      padding: 0.85rem 1rem;
-      border-radius: 8px;
+      position: relative;
+      background: rgba(28, 40, 53, 0.45);
+      border: 1px solid rgba(22, 255, 141, 0.2);
+      padding: 0.9rem 1.1rem;
       cursor: pointer;
-      transition: transform 0.15s, border-color 0.2s;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+      transition: all 0.2s;
+      overflow: hidden;
+    }
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: rgba(22, 255, 141, 0.4);
+      transition: background 0.2s;
     }
     .metric-card:hover {
       transform: translateY(-2px);
-      border-color: var(--accent);
+      background: rgba(28, 40, 53, 0.8);
+      border-color: var(--valo-green);
+      box-shadow: 0 0 20px rgba(22, 255, 141, 0.12);
+    }
+    .metric-card:hover::before { background: var(--valo-green); }
+    .metric-idx {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      color: rgba(22, 255, 141, 0.65);
+      margin-bottom: 0.35rem;
+      display: block;
     }
     .metric-val {
-      font-size: 1.5rem;
-      font-weight: 900;
-      color: var(--accent);
-      line-height: 1.1;
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--valo-green);
+      line-height: 1;
     }
     .metric-lbl {
-      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.14em;
       color: var(--text-muted);
-      margin-top: 0.25rem;
+      margin-top: 0.35rem;
     }
 
-    /* Tab Navigation */
+    /* Navigation Tabs */
     .nav-tabs {
+      position: relative;
+      z-index: 10;
       display: flex;
-      gap: 0.5rem;
-      padding: 0 1.5rem;
-      background: #09100d;
+      gap: 0.35rem;
+      padding: 0 1.75rem;
+      background: rgba(11, 19, 27, 0.9);
       overflow-x: auto;
-      border-bottom: 1px solid var(--card-border);
+      border-bottom: 1px solid rgba(22, 255, 141, 0.18);
     }
     .tab-btn {
       background: transparent;
       border: none;
       color: var(--text-muted);
-      padding: 0.9rem 1.15rem;
-      font-size: 0.85rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
+      padding: 0.95rem 1.15rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.11em;
       text-transform: uppercase;
       cursor: pointer;
       border-bottom: 2px solid transparent;
       transition: all 0.2s;
       white-space: nowrap;
     }
-    .tab-btn:hover { color: #ffffff; }
+    .tab-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.03); }
     .tab-btn.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
+      color: var(--valo-green);
+      background: rgba(22, 255, 141, 0.08);
+      border-bottom-color: var(--valo-green);
     }
 
     /* Main Content */
     main {
+      position: relative;
+      z-index: 10;
       flex: 1;
-      padding: 1.75rem 1.5rem;
+      padding: 2rem 1.75rem 4rem;
       max-width: 1440px;
       width: 100%;
       margin: 0 auto;
     }
+
+    .section-hud-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .section-hud-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.3em;
+      color: var(--valo-green);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+    .section-hud-title {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.75rem;
     }
-    .search-box {
-      flex: 1;
-      max-width: 420px;
-      min-width: 240px;
-      position: relative;
-    }
+    .search-box { flex: 1; max-width: 420px; min-width: 240px; position: relative; }
     .search-input {
       width: 100%;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
+      background: rgba(11, 19, 27, 0.85);
+      border: 1px solid rgba(22, 255, 141, 0.24);
       color: #ffffff;
-      padding: 0.65rem 1rem 0.65rem 2.5rem;
-      border-radius: 8px;
+      font-family: var(--font-sans);
+      padding: 0.7rem 1rem 0.7rem 2.6rem;
       font-size: 0.88rem;
       outline: none;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
     }
-    .search-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 12px var(--accent-glow);
-    }
+    .search-input:focus { border-color: var(--valo-green); box-shadow: 0 0 14px var(--valo-green-glow); }
     .search-icon {
-      position: absolute;
-      left: 0.85rem;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--text-muted);
-      pointer-events: none;
+      position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%);
+      color: var(--valo-green); opacity: 0.75; pointer-events: none; display: flex;
     }
-    .filter-pills {
-      display: flex;
-      gap: 0.4rem;
-      flex-wrap: wrap;
-    }
+
+    .filter-pills { display: flex; gap: 0.45rem; flex-wrap: wrap; }
     .pill {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(28, 40, 53, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: var(--text-muted);
-      padding: 0.35rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      cursor: pointer;
-      text-transform: capitalize;
-    }
-    .pill.active {
-      background: rgba(22, 255, 141, 0.15);
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 700;
-    }
-    .btn-create {
-      background: var(--accent);
-      color: #050a07;
-      font-weight: 800;
-      font-size: 0.82rem;
-      letter-spacing: 0.06em;
+      padding: 0.42rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      padding: 0.65rem 1.25rem;
-      border-radius: 8px;
+      cursor: pointer;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+      transition: all 0.2s;
+    }
+    .pill:hover { color: #ffffff; border-color: rgba(22, 255, 141, 0.45); }
+    .pill.active {
+      background: var(--valo-green); border-color: var(--valo-green);
+      color: #091219; font-weight: 700;
+    }
+
+    .btn-create {
+      background: var(--valo-green);
+      color: #091219;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.7rem 1.35rem;
       border: none;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.45rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
       transition: all 0.2s;
     }
-    .btn-create:hover {
-      box-shadow: 0 0 16px var(--accent-glow);
-      transform: translateY(-1px);
-    }
+    .btn-create:hover { background: #ece8e1; box-shadow: 0 0 18px var(--valo-green-glow); }
 
-    /* Cards */
     .grid-container {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-      gap: 1.25rem;
+      gap: 1.35rem;
     }
+
     .item-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
+      position: relative;
+      background: rgba(28, 40, 53, 0.42);
+      border: 1px solid rgba(22, 255, 141, 0.2);
       padding: 1.25rem;
       display: flex;
       flex-direction: column;
-      position: relative;
-      transition: transform 0.15s, border-color 0.2s;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+      overflow: hidden;
     }
     .item-card:hover {
-      border-color: rgba(22, 255, 141, 0.45);
-      transform: translateY(-2px);
+      border-color: var(--valo-green);
+      background: rgba(28, 40, 53, 0.72);
+      transform: translateY(-3px);
     }
+
     .card-thumb {
-      width: 100%;
-      height: 160px;
-      object-fit: cover;
-      border-radius: 6px;
-      background: #050a07;
-      margin-bottom: 1rem;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      width: 100%; height: 170px; object-fit: cover;
+      background: var(--valo-bg-deep); margin-bottom: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
     }
     .card-avatar {
-      width: 64px;
-      height: 64px;
-      object-fit: cover;
-      border-radius: 50%;
-      border: 2px solid var(--accent);
-      background: #050a07;
-      margin-bottom: 0.75rem;
+      width: 68px; height: 68px; object-fit: cover;
+      border: 1px solid rgba(22, 255, 141, 0.6);
+      background: var(--valo-bg-deep);
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+      flex-shrink: 0;
     }
     .card-tag {
-      font-size: 0.7rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 0.35rem;
+      font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.16em;
+      text-transform: uppercase; font-weight: 700; color: var(--valo-green); margin-bottom: 0.4rem;
     }
     .card-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin-bottom: 0.4rem;
-      line-height: 1.35;
+      font-family: var(--font-display); font-size: 1.15rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: -0.01em; margin-bottom: 0.45rem; line-height: 1.25;
     }
     .card-meta {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-bottom: 0.75rem;
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.65rem; line-height: 1.45;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .card-footer {
-      margin-top: auto;
-      padding-top: 0.75rem;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      margin-top: auto; padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
     }
+    .card-id {
+      font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.35); text-transform: uppercase;
+    }
+
     .btn-sm {
-      padding: 0.35rem 0.75rem;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
+      padding: 0.38rem 0.8rem; font-family: var(--font-mono); font-size: 0.7rem;
+      font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
       border: 1px solid transparent;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
       transition: all 0.15s;
     }
-    .btn-edit {
-      background: rgba(22, 255, 141, 0.12);
-      color: var(--accent);
-      border-color: var(--card-border);
-    }
-    .btn-edit:hover { background: var(--accent); color: #000; }
-    .btn-delete {
-      background: rgba(255, 70, 85, 0.1);
-      color: #ff858e;
-      border-color: rgba(255, 70, 85, 0.25);
-    }
-    .btn-delete:hover { background: var(--danger); color: #fff; }
+    .btn-edit { background: rgba(22, 255, 141, 0.12); color: var(--valo-green); border-color: rgba(22, 255, 141, 0.35); }
+    .btn-edit:hover { background: var(--valo-green); color: #091219; }
+    .btn-delete { background: rgba(255, 70, 85, 0.1); color: #ff8a93; border-color: rgba(255, 70, 85, 0.3); }
+    .btn-delete:hover { background: var(--valo-red); border-color: var(--valo-red); color: #ffffff; }
 
-    /* Media Hub */
+    /* Media & Settings */
     .dropzone {
-      border: 2px dashed var(--card-border);
-      background: rgba(22, 255, 141, 0.03);
-      border-radius: 10px;
-      padding: 2.5rem 1.5rem;
-      text-align: center;
-      cursor: pointer;
-      margin-bottom: 2rem;
-      transition: all 0.2s;
+      border: 1px dashed rgba(22, 255, 141, 0.4); background: rgba(28, 40, 53, 0.35);
+      padding: 2.5rem 1.5rem; text-align: center; cursor: pointer; margin-bottom: 2rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
     }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--accent);
-      background: rgba(22, 255, 141, 0.08);
-    }
-    .media-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 1rem;
-    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--valo-green); background: rgba(22, 255, 141, 0.08); }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 1rem; }
     .media-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      position: relative;
+      background: rgba(28, 40, 53, 0.45); border: 1px solid rgba(22, 255, 141, 0.2);
+      padding: 0.75rem; display: flex; flex-direction: column;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
     }
     .media-preview {
-      width: 100%;
-      height: 120px;
-      object-fit: cover;
-      border-radius: 4px;
-      background: #050a07;
-      margin-bottom: 0.5rem;
+      width: 100%; height: 125px; object-fit: cover; background: var(--valo-bg-deep);
+      margin-bottom: 0.55rem; border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .media-name {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #e2e8f0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 0.5rem;
+      font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: #e2e8f0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 0.35rem;
     }
-    .media-actions {
+    .media-actions { display: flex; gap: 0.35rem; margin-top: auto; }
+
+    .settings-panel {
+      max-width: 820px; margin: 0 auto; background: rgba(28, 40, 53, 0.48);
+      border: 1px solid rgba(22, 255, 141, 0.28); padding: 2.25rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+      position: relative;
+    }
+    .settings-panel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--valo-green); }
+
+    .hash-vault-box {
+      background: var(--valo-bg-deep);
+      border: 1px solid rgba(22, 255, 141, 0.32);
+      padding: 1rem 1.15rem;
       display: flex;
-      gap: 0.35rem;
-      margin-top: auto;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0.75rem 0 1rem;
+    }
+    .hash-code {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--valo-green);
+      word-break: break-all;
+      letter-spacing: 0.04em;
     }
 
     /* Modal */
     .modal-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 999;
-      background: rgba(0, 0, 0, 0.85);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 1.5rem;
+      position: fixed; inset: 0; z-index: 999; background: rgba(10, 17, 24, 0.88);
+      backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; padding: 1.5rem;
     }
     .modal-overlay.open { display: flex; }
     .modal-content {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      width: 100%;
-      max-width: 650px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 2rem;
-      box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
-      position: relative;
+      background: var(--valo-panel-solid); border: 1px solid rgba(22, 255, 141, 0.35);
+      width: 100%; max-width: 660px; max-height: 90vh; overflow-y: auto; padding: 2rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
     }
     .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--card-border);
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(22, 255, 141, 0.2);
     }
-    .modal-title {
-      font-size: 1.25rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent);
-    }
+    .modal-title { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; text-transform: uppercase; color: var(--valo-green); }
     .btn-close {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-size: 1.5rem;
-      cursor: pointer;
-      line-height: 1;
+      background: rgba(15, 25, 35, 0.8); border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-muted); width: 34px; height: 34px; font-size: 1.25rem; cursor: pointer;
     }
-    .btn-close:hover { color: #fff; }
-    .form-group { margin-bottom: 1.25rem; }
+    .btn-close:hover { background: var(--valo-red); border-color: var(--valo-red); color: #ffffff; }
+    .form-group { margin-bottom: 1.15rem; }
     .form-label {
-      display: block;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 700;
-      color: #cbd5e1;
-      margin-bottom: 0.4rem;
+      display: block; font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase;
+      letter-spacing: 0.14em; font-weight: 600; color: rgba(22, 255, 141, 0.85); margin-bottom: 0.4rem;
     }
     .form-control {
-      width: 100%;
-      background: var(--input-bg);
-      border: 1px solid var(--card-border);
-      color: #ffffff;
-      padding: 0.7rem 0.85rem;
-      border-radius: 6px;
-      font-size: 0.88rem;
-      outline: none;
+      width: 100%; background: var(--valo-bg-deep); border: 1px solid rgba(22, 255, 141, 0.22);
+      color: #ffffff; font-family: var(--font-sans); padding: 0.72rem 0.9rem; font-size: 0.88rem; outline: none;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
     }
-    .form-control:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 10px var(--accent-glow);
-    }
-    textarea.form-control {
-      resize: vertical;
-      min-height: 90px;
-    }
-    .img-upload-row {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 0.4rem;
-    }
+    .form-control:focus { border-color: var(--valo-green); box-shadow: 0 0 12px var(--valo-green-glow); }
+    textarea.form-control { resize: vertical; min-height: 90px; }
+    .img-upload-row { display: flex; gap: 0.5rem; margin-top: 0.45rem; }
 
-    /* Toast */
     #toast {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      z-index: 99999;
-      background: #0d1a14;
-      border: 1px solid var(--accent);
-      color: #ffffff;
-      padding: 0.85rem 1.35rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      box-shadow: 0 4px 25px rgba(0, 0, 0, 0.7), 0 0 15px var(--accent-glow);
-      display: none;
-      align-items: center;
-      gap: 0.65rem;
+      position: fixed; bottom: 24px; right: 24px; z-index: 99999;
+      background: var(--valo-panel-solid); border: 1px solid var(--valo-green); color: #ffffff;
+      padding: 0.85rem 1.35rem; font-family: var(--font-mono); font-size: 0.78rem;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75), 0 0 18px var(--valo-green-glow);
+      display: none; align-items: center; gap: 0.65rem;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
     }
     #toast.show { display: flex; animation: slideIn 0.25s ease; }
-    @keyframes slideIn {
-      from { transform: translateY(20px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+    @keyframes slideIn { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    @media (max-width: 640px) {
+      header { padding: 0.75rem 1rem; }
+      .metrics-bar, .nav-tabs, main { padding-left: 1rem; padding-right: 1rem; }
+      .brand-sub { display: none; }
+      .lock-box { padding: 1.75rem 1.25rem; }
     }
   </style>
 </head>
@@ -592,25 +838,142 @@
   <!-- Gatekeeper Auth Screen -->
   <div id="gatekeeper">
     <div class="lock-box">
-      <span class="badge-tactical">Clearance Level 5 Required</span>
-      <h1 class="lock-title">Command Center</h1>
-      <p class="lock-sub">Greenovation Custom Content Control Center. Enter authorized terminal passcode.</p>
-      <form onsubmit="handleAuth(event)">
-        <input id="passcode" type="password" class="input-passcode" placeholder="••••••••••••" autofocus required />
+      <div class="auth-header">
+        <span class="badge-tactical">
+          <span class="pulse-dot"></span>
+          <span>CLEARANCE GATEKEEPER // RBAC</span>
+        </span>
+        <h1 class="lock-title">Green<span>ovation</span> CMS</h1>
+        <p class="lock-sub">Authorized personnel authentication powered by MongoDB &amp; scrypt security.</p>
+      </div>
+
+      <div class="auth-mode-tabs">
+        <button type="button" class="auth-mode-btn active" id="mode-btn-login" onclick="setAuthMode('login')">Sign In</button>
+        <button type="button" class="auth-mode-btn" id="mode-btn-register" onclick="setAuthMode('register')">Register</button>
+        <button type="button" class="auth-mode-btn" id="mode-btn-forgot" onclick="setAuthMode('forgot')">Forgot PW</button>
+      </div>
+
+      <!-- 1. SIGN IN FORM -->
+      <form id="form-login" onsubmit="handleLogin(event)">
+        <div class="auth-field">
+          <label class="auth-label" for="login-role">Admin Clearance Role</label>
+          <select id="login-role" class="auth-input" required>
+            <option value="admin">Admin</option>
+            <option value="super_admin">Super Admin</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="login-email">Username (Email)</label>
+          <input id="login-email" type="email" class="auth-input" placeholder="admin@greenovation.msit" autocomplete="username" required />
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="login-password">Password</label>
+          <div class="pw-wrap">
+            <input id="login-password" type="password" class="auth-input" placeholder="Enter password" autocomplete="current-password" required />
+            <button type="button" class="pw-toggle" onclick="togglePw('login-password', this)">Show</button>
+          </div>
+        </div>
         <button type="submit" class="btn-action" id="btn-login">Authenticate Terminal</button>
-        <div id="auth-error" class="error-text"></div>
+        <div class="auth-links">
+          <button type="button" class="auth-link" onclick="setAuthMode('register')">+ Register Account</button>
+          <button type="button" class="auth-link" onclick="setAuthMode('forgot')">Forgot Password?</button>
+        </div>
       </form>
+
+      <!-- 2. REGISTER FORM -->
+      <form id="form-register" style="display:none;" onsubmit="handleRegister(event)">
+        <div class="auth-field">
+          <label class="auth-label" for="reg-role">
+            <span>New Account Role</span>
+            <span style="color:var(--text-dim); font-size:0.6rem;">Admin -> Admin | Super -> Both</span>
+          </label>
+          <select id="reg-role" class="auth-input" required>
+            <option value="admin">Admin</option>
+            <option value="super_admin">Super Admin (Requires Super Admin Hash)</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-email">Username (Email)</label>
+          <input id="reg-email" type="email" class="auth-input" placeholder="name@example.com" autocomplete="email" required />
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-password">Strong Password</label>
+          <div class="pw-wrap">
+            <input id="reg-password" type="password" class="auth-input" placeholder="Min 8 chars, mixed case, num, symbol" oninput="updatePwStrength(this.value)" required />
+            <button type="button" class="pw-toggle" onclick="togglePw('reg-password', this)">Show</button>
+          </div>
+          <div class="pw-rules">
+            <span id="rule-len" class="pw-rule">• 8+ chars</span>
+            <span id="rule-case" class="pw-rule">• Upper &amp; lower</span>
+            <span id="rule-num" class="pw-rule">• Number (0-9)</span>
+            <span id="rule-sym" class="pw-rule">• Special (!@#...)</span>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-hash">Sponsoring Admin / Super Admin Hash *</label>
+          <input id="reg-hash" type="text" class="auth-input" placeholder="GC-ADM-... or GC-SUP-..." required />
+        </div>
+        <button type="submit" class="btn-action" id="btn-register">Create Verified Account</button>
+      </form>
+
+      <!-- 3. FORGOT PASSWORD FORM -->
+      <div id="form-forgot" style="display:none;">
+        <form id="form-forgot-request" onsubmit="handleForgotRequest(event)">
+          <div class="auth-field">
+            <label class="auth-label" for="forgot-email">Registered Email Address</label>
+            <input id="forgot-email" type="email" class="auth-input" placeholder="admin@greenovation.msit" required />
+          </div>
+          <button type="submit" class="btn-action">Send 6-Digit Email Reset Code</button>
+        </form>
+
+        <form id="form-forgot-reset" style="display:none;" onsubmit="handleResetSubmit(event)">
+          <div class="auth-field">
+            <label class="auth-label" for="reset-email">Email</label>
+            <input id="reset-email" type="email" class="auth-input" required readonly />
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="reset-code">6-Digit Verification Code</label>
+            <input id="reset-code" type="text" class="auth-input" placeholder="123456" maxlength="6" required />
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="reset-password">New Strong Password</label>
+            <div class="pw-wrap">
+              <input id="reset-password" type="password" class="auth-input" placeholder="Min 8 chars, upper, lower, num, symbol" required />
+              <button type="button" class="pw-toggle" onclick="togglePw('reset-password', this)">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn-action">Verify Code &amp; Update Password</button>
+          <div class="auth-links">
+            <button type="button" class="auth-link" onclick="resetForgotFlow()">&larr; Request New Code</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="auth-error" class="error-text"></div>
+      <div id="auth-success" class="success-box" style="display:none;"></div>
     </div>
   </div>
 
   <!-- Header -->
   <header>
     <div class="brand-group">
-      <div class="brand-icon">🌿</div>
-      <div class="brand-title">Green<span>ovation</span> Command</div>
+      <div class="brand-icon">
+        <img src="/assets/favicon.png" alt="Greenovation" onerror="this.style.display='none'" />
+      </div>
+      <div class="brand-meta">
+        <div class="brand-title">Green<span>ovation</span> Command</div>
+        <div class="brand-sub" id="user-telemetry">// TACTICAL HEADLESS CMS :: FLASK + MONGODB</div>
+      </div>
     </div>
     <div class="header-actions">
-      <span class="badge-tactical" style="margin:0;">Level 5 Clearance</span>
+      <button type="button" id="superadmin-cloud-toggle" class="cloud-switch-btn" style="display:none;" onclick="toggleCloudinaryRender()">
+        <span id="cloud-toggle-label">CLOUDINARY: ON</span>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <span class="badge-tactical" id="role-badge" style="margin:0;">
+        <span class="pulse-dot"></span>
+        <span id="role-badge-text">ADMIN</span>
+      </span>
       <button class="btn-ghost" onclick="fetchStats()">↻ Refresh</button>
       <button class="btn-ghost btn-lockout" onclick="lockConsole()">[!] Lock Console</button>
     </div>
@@ -619,26 +982,32 @@
   <!-- Metrics Bar -->
   <div class="metrics-bar">
     <div class="metric-card" onclick="switchTab('events')">
+      <span class="metric-idx">01 // OPS</span>
       <div class="metric-val" id="stat-events">0</div>
       <div class="metric-lbl">Events</div>
     </div>
     <div class="metric-card" onclick="switchTab('members')">
+      <span class="metric-idx">02 // UNIT</span>
       <div class="metric-val" id="stat-members">0</div>
       <div class="metric-lbl">Personnel</div>
     </div>
     <div class="metric-card" onclick="switchTab('achievements')">
+      <span class="metric-idx">03 // LOGS</span>
       <div class="metric-val" id="stat-achievements">0</div>
       <div class="metric-lbl">Milestones</div>
     </div>
     <div class="metric-card" onclick="switchTab('magazines')">
+      <span class="metric-idx">04 // PUBS</span>
       <div class="metric-val" id="stat-magazines">0</div>
       <div class="metric-lbl">Publications</div>
     </div>
     <div class="metric-card" onclick="switchTab('gallery')">
+      <span class="metric-idx">05 // FEED</span>
       <div class="metric-val" id="stat-gallery">0</div>
       <div class="metric-lbl">Gallery Stream</div>
     </div>
     <div class="metric-card" onclick="switchTab('media')">
+      <span class="metric-idx">06 // VAULT</span>
       <div class="metric-val" id="stat-media">0</div>
       <div class="metric-lbl">Media Assets</div>
     </div>
@@ -646,13 +1015,14 @@
 
   <!-- Navigation Tabs -->
   <div class="nav-tabs">
-    <button class="tab-btn active" id="tab-btn-events" onclick="switchTab('events')">Events & Ops</button>
-    <button class="tab-btn" id="tab-btn-members" onclick="switchTab('members')">Team & Personnel</button>
-    <button class="tab-btn" id="tab-btn-achievements" onclick="switchTab('achievements')">Achievements</button>
-    <button class="tab-btn" id="tab-btn-magazines" onclick="switchTab('magazines')">Magazines & Reports</button>
-    <button class="tab-btn" id="tab-btn-gallery" onclick="switchTab('gallery')">Gallery Stream</button>
-    <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">Site & Recruitment</button>
-    <button class="tab-btn" id="tab-btn-media" onclick="switchTab('media')">Media Hub</button>
+    <button class="tab-btn active" id="tab-btn-events" onclick="switchTab('events')">01 // Events & Ops</button>
+    <button class="tab-btn" id="tab-btn-members" onclick="switchTab('members')">02 // Team & Personnel</button>
+    <button class="tab-btn" id="tab-btn-achievements" onclick="switchTab('achievements')">03 // Achievements</button>
+    <button class="tab-btn" id="tab-btn-magazines" onclick="switchTab('magazines')">04 // Publications</button>
+    <button class="tab-btn" id="tab-btn-gallery" onclick="switchTab('gallery')">05 // Gallery Stream</button>
+    <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">06 // Site Protocol</button>
+    <button class="tab-btn" id="tab-btn-media" onclick="switchTab('media')">07 // Media Hub</button>
+    <button class="tab-btn" id="tab-btn-account" onclick="switchTab('account')">08 // Access Vault</button>
   </div>
 
   <!-- Main View -->
@@ -676,12 +1046,9 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast"><span>✓</span> <span id="toast-msg">Operation completed</span></div>
+  <div id="toast"><span style="color:var(--valo-green); font-weight:700;">//</span> <span id="toast-msg">Operation completed</span></div>
 
   <script>
-    // ----------------------------------------------------
-    // Client-Side Security & Sanitization (XSS Prevention)
-    // ----------------------------------------------------
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
       return String(str)
@@ -695,24 +1062,74 @@
     function sanitizeUrl(url, fallback = '') {
       if (!url) return fallback;
       const clean = String(url).trim();
-      if (/^(https?:\/\/|\/|data:image\/)/i.test(clean)) {
-        return escapeHtml(clean);
-      }
+      if (/^(https?:\/\/|\/|data:image\/)/i.test(clean)) return escapeHtml(clean);
+      if (/^images\//i.test(clean)) return '/' + escapeHtml(clean);
       return fallback;
     }
 
-    // ----------------------------------------------------
-    // State Management
-    // ----------------------------------------------------
+    function formatEventTiming(ev) {
+      if (ev.date) return ev.date;
+      if (!ev.startTime) return 'TBA';
+      const toMs = (t) => (t < 10000000000 ? t * 1000 : t);
+      const start = new Date(toMs(ev.startTime));
+      const opts = { month: 'short', day: 'numeric', year: 'numeric' };
+      if (!ev.endTime || ev.endTime === ev.startTime) return start.toLocaleDateString('en-US', opts);
+      const end = new Date(toMs(ev.endTime));
+      return `${start.toLocaleDateString('en-US', opts)} – ${end.toLocaleDateString('en-US', opts)}`;
+    }
+
+    function computeEventStatus(ev) {
+      if (ev.category) return ev.category;
+      if (!ev.startTime) return 'past';
+      const toMs = (t) => (t < 10000000000 ? t * 1000 : t);
+      const now = Date.now();
+      const s = toMs(ev.startTime);
+      const e = ev.endTime ? toMs(ev.endTime) : s + 3600000;
+      if (now < s) return 'upcoming';
+      if (now <= e) return 'ongoing';
+      return 'past';
+    }
+
+    // State
     let currentTab = "events";
     let activeFilter = "all";
     let searchQuery = "";
     let collectionData = {};
     let editingId = null;
+    let currentUser = null;
+    let cloudinaryEnabled = true;
 
-    // ----------------------------------------------------
-    // Authenticated API Fetcher
-    // ----------------------------------------------------
+    function togglePw(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const show = el.type === "password";
+      el.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    }
+
+    function updatePwStrength(pw) {
+      document.getElementById("rule-len").classList.toggle("ok", pw.length >= 8);
+      document.getElementById("rule-case").classList.toggle("ok", /[A-Z]/.test(pw) && /[a-z]/.test(pw));
+      document.getElementById("rule-num").classList.toggle("ok", /[0-9]/.test(pw));
+      document.getElementById("rule-sym").classList.toggle("ok", /[^A-Za-z0-9]/.test(pw));
+    }
+
+    function setAuthMode(mode) {
+      ["login", "register", "forgot"].forEach(m => {
+        document.getElementById(`mode-btn-${m}`).classList.toggle("active", m === mode);
+        document.getElementById(`form-${m}`).style.display = (m === mode) ? "block" : "none";
+      });
+      document.getElementById("auth-error").textContent = "";
+      document.getElementById("auth-success").style.display = "none";
+    }
+
+    function resetForgotFlow() {
+      document.getElementById("form-forgot-request").style.display = "block";
+      document.getElementById("form-forgot-reset").style.display = "none";
+      document.getElementById("auth-error").textContent = "";
+      document.getElementById("auth-success").style.display = "none";
+    }
+
     async function apiRequest(endpoint, method = "GET", data = null) {
       const token = sessionStorage.getItem("greenovation_cms_token");
       const headers = { "Content-Type": "application/json" };
@@ -722,59 +1139,154 @@
       if (data) opts.body = JSON.stringify(data);
 
       const res = await fetch(endpoint, opts);
-
       if (res.status === 401) {
         showToast("Session expired. Console locked.");
         lockConsole();
         throw new Error("Authentication required");
       }
-
       if (res.status === 429) {
-        showToast("Rate limit reached. Please wait.");
-        throw new Error("Rate limit exceeded");
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || "Rate limit reached.");
+        throw new Error(err.error || "Rate limit exceeded");
       }
-
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
         throw new Error(err.error || "Operation failed");
       }
-
       return res.json();
     }
 
-    async function handleAuth(e) {
+    async function handleLogin(e) {
       e.preventDefault();
-      const input = document.getElementById("passcode");
       const errBox = document.getElementById("auth-error");
+      const okBox = document.getElementById("auth-success");
       errBox.textContent = "";
+      okBox.style.display = "none";
+
+      const role = document.getElementById("login-role").value;
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
 
       try {
         const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ passcode: input.value })
+          body: JSON.stringify({ role, email, password })
         });
         const data = await res.json();
-
         if (res.ok && data.success) {
           sessionStorage.setItem("greenovation_cms_token", data.token);
+          currentUser = data.user;
           document.getElementById("gatekeeper").style.display = "none";
           initApp();
         } else {
-          errBox.textContent = data.error || "Invalid security clearance key.";
-          input.value = "";
-          input.focus();
+          errBox.textContent = data.error || "Invalid credentials or role mismatch.";
         }
-      } catch (err) {
-        errBox.textContent = "Server unreachable. Ensure CMS backend is active.";
+      } catch {
+        errBox.textContent = "Server unreachable. Ensure Flask CMS backend is active.";
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const okBox = document.getElementById("auth-success");
+      errBox.textContent = "";
+      okBox.style.display = "none";
+
+      const role = document.getElementById("reg-role").value;
+      const email = document.getElementById("reg-email").value.trim();
+      const password = document.getElementById("reg-password").value;
+      const sponsorHash = document.getElementById("reg-hash").value.trim();
+
+      try {
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role, email, password, sponsorHash })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          okBox.innerHTML = `
+            <div style="color:var(--valo-green); font-weight:700; margin-bottom:0.35rem;">// ACCOUNT REGISTERED (${escapeHtml(data.user.role.toUpperCase())})</div>
+            <div>Email: ${escapeHtml(data.user.email)}</div>
+            <div style="margin-top:0.35rem;">Your Generated Authorization Hash:</div>
+            <div style="color:var(--valo-green); font-weight:700; margin-top:0.2rem;">${escapeHtml(data.user.authHash)}</div>
+          `;
+          okBox.style.display = "block";
+          e.target.reset();
+          updatePwStrength("");
+        } else {
+          errBox.textContent = data.error || "Registration failed.";
+        }
+      } catch {
+        errBox.textContent = "Server unreachable.";
+      }
+    }
+
+    async function handleForgotRequest(e) {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const okBox = document.getElementById("auth-success");
+      errBox.textContent = "";
+      okBox.style.display = "none";
+      const email = document.getElementById("forgot-email").value.trim();
+
+      try {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          document.getElementById("reset-email").value = email;
+          document.getElementById("form-forgot-request").style.display = "none";
+          document.getElementById("form-forgot-reset").style.display = "block";
+          okBox.innerHTML = `${escapeHtml(data.message)}${data.smtpConfigured ? '' : '<br><span style="color:var(--valo-amber);">Note: SMTP is not configured in backend/.env — check backend terminal output for dev verification code.</span>'}`;
+          okBox.style.display = "block";
+        } else {
+          errBox.textContent = data.error || "Could not send reset email.";
+        }
+      } catch {
+        errBox.textContent = "Server unreachable.";
+      }
+    }
+
+    async function handleResetSubmit(e) {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const okBox = document.getElementById("auth-success");
+      errBox.textContent = "";
+      okBox.style.display = "none";
+
+      const email = document.getElementById("reset-email").value.trim();
+      const code = document.getElementById("reset-code").value.trim();
+      const newPassword = document.getElementById("reset-password").value;
+
+      try {
+        const res = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code, newPassword })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          resetForgotFlow();
+          setAuthMode("login");
+          document.getElementById("auth-success").textContent = data.message;
+          document.getElementById("auth-success").style.display = "block";
+        } else {
+          errBox.textContent = data.error || "Reset failed.";
+        }
+      } catch {
+        errBox.textContent = "Server unreachable.";
       }
     }
 
     async function lockConsole() {
-      try {
-        await apiRequest("/api/auth/logout", "POST");
-      } catch {}
+      try { await apiRequest("/api/auth/logout", "POST"); } catch {}
       sessionStorage.removeItem("greenovation_cms_token");
       location.reload();
     }
@@ -786,6 +1298,43 @@
       setTimeout(() => t.classList.remove("show"), 3200);
     }
 
+    function updateUserChrome() {
+      if (!currentUser) return;
+      const isSuper = currentUser.role === "super_admin";
+      document.getElementById("user-telemetry").textContent = `// ${currentUser.email.toUpperCase()} :: ${isSuper ? 'SUPER ADMIN' : 'ADMIN'}`;
+      const badge = document.getElementById("role-badge");
+      badge.classList.toggle("badge-super", isSuper);
+      document.getElementById("role-badge-text").textContent = isSuper ? "SUPER ADMIN" : "ADMIN";
+
+      const cloudBtn = document.getElementById("superadmin-cloud-toggle");
+      cloudBtn.style.display = isSuper ? "inline-flex" : "none";
+      syncCloudinaryButtonUi();
+    }
+
+    function syncCloudinaryButtonUi() {
+      const btn = document.getElementById("superadmin-cloud-toggle");
+      const lbl = document.getElementById("cloud-toggle-label");
+      if (!btn || !lbl) return;
+      btn.classList.toggle("off", !cloudinaryEnabled);
+      lbl.textContent = cloudinaryEnabled ? "CLOUDINARY: ON (AVIF)" : "CLOUDINARY: OFF (LOCAL)";
+    }
+
+    async function toggleCloudinaryRender() {
+      if (!currentUser || currentUser.role !== "super_admin") return;
+      const next = !cloudinaryEnabled;
+      try {
+        const res = await apiRequest("/api/superadmin/cloudinary", "PUT", { enabled: next });
+        cloudinaryEnabled = Boolean(res.cloudinaryEnabled);
+        syncCloudinaryButtonUi();
+        showToast(res.message);
+        if (currentTab === "account" || currentTab === "settings") {
+          renderCurrentTabOrSpecial();
+        }
+      } catch (err) {
+        showToast("Toggle failed: " + err.message);
+      }
+    }
+
     async function fetchStats() {
       try {
         const stats = await apiRequest("/api/stats");
@@ -795,6 +1344,10 @@
         document.getElementById("stat-magazines").textContent = stats.counts.magazines;
         document.getElementById("stat-gallery").textContent = stats.counts.gallery;
         document.getElementById("stat-media").textContent = stats.counts.media;
+        if (typeof stats.cloudinaryEnabled === "boolean") {
+          cloudinaryEnabled = stats.cloudinaryEnabled;
+          syncCloudinaryButtonUi();
+        }
       } catch (err) {
         console.error("Failed to load stats:", err);
       }
@@ -810,6 +1363,13 @@
       }
     }
 
+    function renderCurrentTabOrSpecial() {
+      if (currentTab === "settings") renderSettingsView();
+      else if (currentTab === "media") renderMediaView();
+      else if (currentTab === "account") renderAccountView();
+      else renderCurrentTab();
+    }
+
     function switchTab(tab) {
       currentTab = tab;
       activeFilter = "all";
@@ -818,13 +1378,10 @@
       const btn = document.getElementById(`tab-btn-${tab}`);
       if (btn) btn.classList.add("active");
 
-      if (tab === "settings") {
-        renderSettingsView();
-      } else if (tab === "media") {
-        renderMediaView();
-      } else {
-        loadCollection(tab);
-      }
+      if (tab === "settings") renderSettingsView();
+      else if (tab === "media") renderMediaView();
+      else if (tab === "account") renderAccountView();
+      else loadCollection(tab);
     }
 
     function renderCurrentTab() {
@@ -835,20 +1392,22 @@
       if (currentTab === "gallery") renderGalleryView();
     }
 
-    // ----------------------------------------------------
     // 1. Events View
-    // ----------------------------------------------------
     function renderEventsView() {
       const items = (collectionData.events || []).filter(item => {
-        const matchesFilter = activeFilter === "all" || item.category === activeFilter;
+        const cat = computeEventStatus(item);
+        const matchesFilter = activeFilter === "all" || cat === activeFilter;
         const matchesSearch = !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.location||'').toLowerCase().includes(searchQuery.toLowerCase());
         return matchesFilter && matchesSearch;
       });
-
       document.getElementById("app-content").innerHTML = `
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">01 // FIELD OPERATIONS</div><h2 class="section-hud-title">Events & Missions</h2></div>
+          <button class="btn-create" onclick="openCreateModal('events')">+ Deploy New Event</button>
+        </div>
         <div class="toolbar">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
             <input type="text" class="search-input" placeholder="Search events by title or venue..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderEventsView();" />
           </div>
           <div class="filter-pills">
@@ -857,18 +1416,17 @@
             <button class="pill ${activeFilter==='ongoing'?'active':''}" onclick="activeFilter='ongoing'; renderEventsView();">Ongoing</button>
             <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderEventsView();">Past</button>
           </div>
-          <button class="btn-create" onclick="openCreateModal('events')">+ New Event</button>
         </div>
         <div class="grid-container">
           ${items.map(ev => `
             <div class="item-card">
               <img src="${sanitizeUrl(ev.image, '/images/events/eco_summit.jpg')}" class="card-thumb" onerror="this.src='/images/events/eco_summit.jpg'" />
-              <div class="card-tag">${escapeHtml(ev.category || 'Event')} • ${escapeHtml(ev.date || 'TBA')}</div>
+              <div class="card-tag">// ${escapeHtml(computeEventStatus(ev))} • ${escapeHtml(formatEventTiming(ev))}</div>
               <h3 class="card-title">${escapeHtml(ev.title)}</h3>
-              <p class="card-meta">📍 ${escapeHtml(ev.location)} | 🕒 ${escapeHtml(ev.time)}</p>
+              <p class="card-meta">Venue: ${escapeHtml(ev.location || 'MSIT Campus')}</p>
               <p class="card-meta">${escapeHtml(ev.description)}</p>
               <div class="card-footer">
-                <span style="font-size:0.75rem; color:#64748b;">ID: ${escapeHtml(ev.id)}</span>
+                <span class="card-id">ID: ${escapeHtml(ev.id)}</span>
                 <div style="display:flex; gap:0.4rem;">
                   <button class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit</button>
                   <button class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
@@ -876,52 +1434,51 @@
               </div>
             </div>
           `).join('')}
-        </div>
-      `;
+        </div>`;
     }
 
-    // ----------------------------------------------------
     // 2. Members View
-    // ----------------------------------------------------
     function renderMembersView() {
       const items = (collectionData.members || []).filter(item => {
         const matchesFilter = activeFilter === "all" || item.category === activeFilter;
         const matchesSearch = !searchQuery || (item.name||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.role || '').toLowerCase().includes(searchQuery.toLowerCase());
         return matchesFilter && matchesSearch;
       });
-
       document.getElementById("app-content").innerHTML = `
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">02 // COMMAND STRUCTURE</div><h2 class="section-hud-title">Team & Personnel Roster</h2></div>
+          <button class="btn-create" onclick="openCreateModal('members')">+ Add Personnel</button>
+        </div>
         <div class="toolbar">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input type="text" class="search-input" placeholder="Search roster by member name, role..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMembersView();" />
+            <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+            <input type="text" class="search-input" placeholder="Search roster by member name or role..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMembersView();" />
           </div>
           <div class="filter-pills">
             <button class="pill ${activeFilter==='all'?'active':''}" onclick="activeFilter='all'; renderMembersView();">All (${collectionData.members?.length||0})</button>
-            <button class="pill ${activeFilter==='core'?'active':''}" onclick="activeFilter='core'; renderMembersView();">Core Team</button>
+            <button class="pill ${activeFilter==='core'?'active':''}" onclick="activeFilter='core'; renderMembersView();">Core</button>
             <button class="pill ${activeFilter==='executive'?'active':''}" onclick="activeFilter='executive'; renderMembersView();">Executive</button>
             <button class="pill ${activeFilter==='advisor'?'active':''}" onclick="activeFilter='advisor'; renderMembersView();">Advisors</button>
             <button class="pill ${activeFilter==='faculty'?'active':''}" onclick="activeFilter='faculty'; renderMembersView();">Faculty</button>
             <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderMembersView();">Past</button>
           </div>
-          <button class="btn-create" onclick="openCreateModal('members')">+ New Member</button>
         </div>
         <div class="grid-container">
           ${items.map(m => `
             <div class="item-card">
               <div style="display:flex; gap:1rem; align-items:center;">
                 <img src="${sanitizeUrl(m.image, '/images/members/man_buffer.jpg')}" class="card-avatar" onerror="this.src='/images/members/man_buffer.jpg'" />
-                <div>
-                  <div class="card-tag">${escapeHtml(m.category)} ${m.legacy ? '• Founder' : ''}</div>
+                <div style="min-width:0;">
+                  <div class="card-tag">// ${escapeHtml(m.category)}${m.legacy ? ' • FOUNDER' : ''}</div>
                   <h3 class="card-title" style="margin-bottom:0.2rem;">${escapeHtml(m.name)}</h3>
                   <p style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(m.role)}</p>
                 </div>
               </div>
-              <div style="font-size:0.75rem; color:#64748b; margin-top:0.75rem;">Tenure: ${escapeHtml(m.tenure || 'Current')}</div>
-              <div class="card-footer" style="margin-top:0.75rem;">
-                <div style="font-size:0.75rem; display:flex; gap:0.5rem;">
-                  ${m.socials?.linkedin ? `<a href="${sanitizeUrl(m.socials.linkedin)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">LinkedIn</a>` : ''}
-                  ${m.socials?.github ? `<a href="${sanitizeUrl(m.socials.github)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">GitHub</a>` : ''}
+              <div class="card-id" style="margin-top:0.85rem;">Tenure // ${escapeHtml(m.tenure || 'Current')}</div>
+              <div class="card-footer" style="margin-top:0.85rem;">
+                <div style="font-family:var(--font-mono); font-size:0.7rem; display:flex; gap:0.65rem;">
+                  ${m.socials?.linkedin ? `<a href="${sanitizeUrl(m.socials.linkedin)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">LINKEDIN ↗</a>` : ''}
+                  ${m.socials?.github ? `<a href="${sanitizeUrl(m.socials.github)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">GITHUB ↗</a>` : ''}
                 </div>
                 <div style="display:flex; gap:0.4rem;">
                   <button class="btn-sm btn-edit" onclick="openEditModal('members', '${escapeHtml(m.id)}')">Edit</button>
@@ -930,35 +1487,34 @@
               </div>
             </div>
           `).join('')}
-        </div>
-      `;
+        </div>`;
     }
 
-    // ----------------------------------------------------
     // 3. Achievements View
-    // ----------------------------------------------------
     function renderAchievementsView() {
-      const items = (collectionData.achievements || []).filter(item => {
-        return !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.year || '').includes(searchQuery);
-      });
-
+      const items = (collectionData.achievements || []).filter(item =>
+        !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.year || '').includes(searchQuery)
+      );
       document.getElementById("app-content").innerHTML = `
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">03 // SECTOR RECORDS</div><h2 class="section-hud-title">Achievements & Milestones</h2></div>
+          <button class="btn-create" onclick="openCreateModal('achievements')">+ New Milestone</button>
+        </div>
         <div class="toolbar">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input type="text" class="search-input" placeholder="Search achievements by milestone title, year..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderAchievementsView();" />
+            <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+            <input type="text" class="search-input" placeholder="Search milestones by title or year..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderAchievementsView();" />
           </div>
-          <button class="btn-create" onclick="openCreateModal('achievements')">+ New Milestone</button>
         </div>
         <div class="grid-container">
           ${items.map(a => `
             <div class="item-card">
               ${a.image ? `<img src="${sanitizeUrl(a.image)}" class="card-thumb" onerror="this.style.display='none'" />` : ''}
-              <div class="card-tag">Year ${escapeHtml(a.year)} • ${escapeHtml(a.icon || 'Award')}</div>
+              <div class="card-tag">// ${escapeHtml(a.year)} • ${escapeHtml(a.icon || 'Award')}</div>
               <h3 class="card-title">${escapeHtml(a.title)}</h3>
               <p class="card-meta">${escapeHtml(a.description)}</p>
               <div class="card-footer">
-                <span style="font-size:0.75rem; color:#64748b;">${escapeHtml(a.type || 'Single')} Milestone</span>
+                <span class="card-id">${escapeHtml(a.type || 'Single')} Milestone</span>
                 <div style="display:flex; gap:0.4rem;">
                   <button class="btn-sm btn-edit" onclick="openEditModal('achievements', '${escapeHtml(a.id)}')">Edit</button>
                   <button class="btn-sm btn-delete" onclick="deleteItem('achievements', '${escapeHtml(a.id)}')">Delete</button>
@@ -966,35 +1522,34 @@
               </div>
             </div>
           `).join('')}
-        </div>
-      `;
+        </div>`;
     }
 
-    // ----------------------------------------------------
     // 4. Magazines View
-    // ----------------------------------------------------
     function renderMagazinesView() {
-      const items = (collectionData.magazines || []).filter(item => {
-        return !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.edition || '').toLowerCase().includes(searchQuery.toLowerCase());
-      });
-
+      const items = (collectionData.magazines || []).filter(item =>
+        !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.edition || '').toLowerCase().includes(searchQuery.toLowerCase())
+      );
       document.getElementById("app-content").innerHTML = `
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">04 // PUBLICATIONS ARCHIVE</div><h2 class="section-hud-title">Magazines & Reports</h2></div>
+          <button class="btn-create" onclick="openCreateModal('magazines')">+ New Publication</button>
+        </div>
         <div class="toolbar">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
             <input type="text" class="search-input" placeholder="Search publications by title or edition..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMagazinesView();" />
           </div>
-          <button class="btn-create" onclick="openCreateModal('magazines')">+ New Publication</button>
         </div>
         <div class="grid-container">
           ${items.map(m => `
             <div class="item-card">
-              <img src="${sanitizeUrl(m.coverImage, '/images/gallery/Member Pic.jpg.jpeg')}" class="card-thumb" onerror="this.src='/images/gallery/Member Pic.jpg.jpeg'" />
-              <div class="card-tag">${escapeHtml(m.year)} • ${escapeHtml(m.edition)}</div>
+              <img src="${sanitizeUrl(m.coverImage, '/images/gallery/gallery-11.jpeg')}" class="card-thumb" onerror="this.src='/images/gallery/gallery-11.jpeg'" />
+              <div class="card-tag">// ${escapeHtml(m.year)} • ${escapeHtml(m.edition)}</div>
               <h3 class="card-title">${escapeHtml(m.title)}</h3>
               <p class="card-meta">${escapeHtml(m.description || 'Official club report volume.')}</p>
               <div class="card-footer">
-                <a href="${sanitizeUrl(m.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-size:0.78rem; text-decoration:none;">📄 View PDF</a>
+                <a href="${sanitizeUrl(m.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono); color:var(--valo-green); font-size:0.72rem; text-decoration:none;">PDF EDITION ↗</a>
                 <div style="display:flex; gap:0.4rem;">
                   <button class="btn-sm btn-edit" onclick="openEditModal('magazines', '${escapeHtml(m.id)}')">Edit</button>
                   <button class="btn-sm btn-delete" onclick="deleteItem('magazines', '${escapeHtml(m.id)}')">Delete</button>
@@ -1002,26 +1557,24 @@
               </div>
             </div>
           `).join('')}
-        </div>
-      `;
+        </div>`;
     }
 
-    // ----------------------------------------------------
     // 5. Gallery View
-    // ----------------------------------------------------
     function renderGalleryView() {
       const list = (collectionData.gallery || []).map(item => typeof item === 'string' ? item : item.image);
-
       document.getElementById("app-content").innerHTML = `
-        <div class="toolbar">
-          <p style="color:var(--text-muted); font-size:0.88rem;">Photo stream images displayed in the interactive grid. (${list.length} images)</p>
-          <button class="btn-create" onclick="triggerGalleryUpload()">+ Upload Gallery Photo</button>
-          <input type="file" id="gallery-file-input" accept="image/*" style="display:none;" onchange="handleGalleryFileUpload(event)" />
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">05 // VISUAL ARCHIVE</div><h2 class="section-hud-title">Gallery Photo Stream (${list.length})</h2></div>
+          <div>
+            <button class="btn-create" onclick="document.getElementById('gallery-file-input').click()">+ Upload Gallery Photo</button>
+            <input type="file" id="gallery-file-input" accept="image/*" style="display:none;" onchange="handleGalleryFileUpload(event)" />
+          </div>
         </div>
         <div class="media-grid">
           ${list.map(src => `
             <div class="media-card">
-              <img src="${sanitizeUrl(src, '/images/gallery/Member Pic.jpg.jpeg')}" class="media-preview" onerror="this.src='/images/gallery/Member Pic.jpg.jpeg'" />
+              <img src="${sanitizeUrl(src, '/images/gallery/gallery-01.jpeg')}" class="media-preview" onerror="this.src='/images/gallery/gallery-01.jpeg'" />
               <div class="media-name">${escapeHtml(src.split('/').pop())}</div>
               <div class="media-actions">
                 <button class="btn-sm btn-edit" style="flex:1;" onclick="copyToClipboard('${escapeHtml(src)}')">Copy URL</button>
@@ -1029,18 +1582,12 @@
               </div>
             </div>
           `).join('')}
-        </div>
-      `;
-    }
-
-    function triggerGalleryUpload() {
-      document.getElementById("gallery-file-input").click();
+        </div>`;
     }
 
     async function handleGalleryFileUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = async () => {
         try {
@@ -1057,10 +1604,10 @@
     }
 
     async function deleteGalleryItem(src) {
-      if (!confirm("Are you sure you want to remove this photo from the gallery stream?")) return;
+      if (!confirm("Remove this photo from the gallery stream?")) return;
       try {
         await apiRequest(`/api/gallery/${encodeURIComponent(src)}`, "DELETE");
-        showToast("Photo removed from gallery!");
+        showToast("Photo removed from gallery");
         switchTab("gallery");
         fetchStats();
       } catch (err) {
@@ -1068,90 +1615,60 @@
       }
     }
 
-    // ----------------------------------------------------
-    // 6. Site Settings & Protocol View
-    // ----------------------------------------------------
+    // 6. Site Settings View
     async function renderSettingsView() {
       try {
         const config = await apiRequest("/api/site_config");
         const r = config.recruitment || {};
         const c = config.contact || {};
+        const isSuper = currentUser?.role === "super_admin";
 
         document.getElementById("app-content").innerHTML = `
-          <div style="max-width:760px; margin:0 auto; background:var(--card-bg); border:1px solid var(--card-border); border-radius:12px; padding:2rem;">
-            <div style="margin-bottom:2rem; border-bottom:1px solid var(--card-border); padding-bottom:1rem;">
-              <span class="badge-tactical">Global Protocol</span>
-              <h2 style="font-size:1.4rem; font-weight:800; text-transform:uppercase; margin-top:0.35rem;">Site Settings & Recruitment Protocol</h2>
+          <div class="settings-panel">
+            <div style="margin-bottom:2rem; border-bottom:1px solid rgba(22,255,141,0.2); padding-bottom:1.1rem;">
+              <span class="badge-tactical" style="margin-bottom:0.75rem;"><span class="pulse-dot"></span><span>GLOBAL PROTOCOL</span></span>
+              <h2 style="font-size:1.55rem; font-weight:700; text-transform:uppercase;">Site Settings & Recruitment Protocol</h2>
               <p style="color:var(--text-muted); font-size:0.85rem; margin-top:0.35rem;">Manage intake window status, application links, and official communication relays in real-time.</p>
             </div>
 
-            <form onsubmit="handleSaveSettings(event)">
-              <h3 style="font-size:1.1rem; color:var(--accent); text-transform:uppercase; margin-bottom:1rem;">1. Personnel Intake Protocol</h3>
-              
-              <div class="form-group" style="display:flex; align-items:center; gap:0.75rem; background:#070e0a; padding:1rem; border-radius:8px; border:1px solid var(--card-border);">
-                <input type="checkbox" id="set-isOpen" ${r.isOpen ? 'checked' : ''} style="width:20px; height:20px; accent-color:var(--accent);" />
+            ${isSuper ? `
+              <div style="margin-bottom:2rem; padding:1.15rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.3); display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
                 <div>
-                  <label for="set-isOpen" style="font-weight:700; font-size:0.95rem; cursor:pointer;">Recruitment Window Open</label>
+                  <div class="form-label" style="margin-bottom:0.25rem;">Super Admin // Image Delivery Mode</div>
+                  <p style="font-size:0.8rem; color:var(--text-muted);">Turn Cloudinary AVIF CDN ON or bypass directly to local hosted images.</p>
+                </div>
+                <button type="button" class="cloud-switch-btn ${cloudinaryEnabled ? '' : 'off'}" onclick="toggleCloudinaryRender()">
+                  <span>${cloudinaryEnabled ? 'CLOUDINARY: ON (AVIF)' : 'CLOUDINARY: OFF (LOCAL)'}</span>
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </button>
+              </div>
+            ` : ''}
+
+            <form onsubmit="handleSaveSettings(event)">
+              <h3 style="font-family:var(--font-mono); font-size:0.82rem; letter-spacing:0.18em; color:var(--valo-green); text-transform:uppercase; margin-bottom:1rem;">01 // Personnel Intake Protocol</h3>
+              <div class="form-group" style="display:flex; align-items:center; gap:0.85rem; background:var(--valo-bg-deep); padding:1rem; border:1px solid rgba(22,255,141,0.22);">
+                <input type="checkbox" id="set-isOpen" ${r.isOpen ? 'checked' : ''} style="width:20px; height:20px; accent-color:var(--valo-green);" />
+                <div>
+                  <label for="set-isOpen" style="font-weight:700; font-size:0.92rem; cursor:pointer; text-transform:uppercase;">Recruitment Window Open</label>
                   <p style="font-size:0.78rem; color:var(--text-muted);">When checked, candidates can actively submit applications on the website.</p>
                 </div>
               </div>
+              <div class="form-group"><label class="form-label">Status Badge Text</label><input id="set-badge" class="form-control" value="${escapeHtml(r.badge || '')}" /></div>
+              <div class="form-group"><label class="form-label">Intake Heading</label><input id="set-heading" class="form-control" value="${escapeHtml(r.heading || '')}" /></div>
+              <div class="form-group"><label class="form-label">Notice / Instructions</label><textarea id="set-notice" class="form-control">${escapeHtml(r.notice || '')}</textarea></div>
+              <div class="form-group"><label class="form-label">External Registration Link</label><input id="set-applyLink" class="form-control" value="${escapeHtml(r.applyLink || '')}" /></div>
 
-              <div class="form-group">
-                <label class="form-label">Status Badge Text</label>
-                <input id="set-badge" class="form-control" value="${escapeHtml(r.badge || '')}" placeholder="// INTAKE PROTOCOL LOCKED //" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Intake Heading</label>
-                <input id="set-heading" class="form-control" value="${escapeHtml(r.heading || '')}" placeholder="COMING SOON" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Notice / Instructions</label>
-                <textarea id="set-notice" class="form-control">${escapeHtml(r.notice || '')}</textarea>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">External Registration Form Link (Google Form / Portal)</label>
-                <input id="set-applyLink" class="form-control" value="${escapeHtml(r.applyLink || '')}" placeholder="https://forms.gle/..." />
-              </div>
-
-              <h3 style="font-size:1.1rem; color:var(--accent); text-transform:uppercase; margin:2rem 0 1rem;">2. Official Communications Relay</h3>
-
-              <div class="form-group">
-                <label class="form-label">Official Email</label>
-                <input id="set-email" class="form-control" value="${escapeHtml(c.email || '')}" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Official Phone Relay</label>
-                <input id="set-phone" class="form-control" value="${escapeHtml(c.phone || '')}" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">HQ Location / Campus Address</label>
-                <textarea id="set-location" class="form-control">${escapeHtml(c.location || '')}</textarea>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">LinkedIn URL</label>
-                <input id="set-linkedin" class="form-control" value="${escapeHtml(c.linkedin || '')}" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Instagram URL</label>
-                <input id="set-instagram" class="form-control" value="${escapeHtml(c.instagram || '')}" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">YouTube URL</label>
-                <input id="set-youtube" class="form-control" value="${escapeHtml(c.youtube || '')}" />
-              </div>
+              <h3 style="font-family:var(--font-mono); font-size:0.82rem; letter-spacing:0.18em; color:var(--valo-green); text-transform:uppercase; margin:2rem 0 1rem;">02 // Official Communications Relay</h3>
+              <div class="form-group"><label class="form-label">Official Email</label><input id="set-email" class="form-control" value="${escapeHtml(c.email || '')}" /></div>
+              <div class="form-group"><label class="form-label">Official Phone Relay</label><input id="set-phone" class="form-control" value="${escapeHtml(c.phone || '')}" /></div>
+              <div class="form-group"><label class="form-label">HQ Location</label><textarea id="set-location" class="form-control">${escapeHtml(c.location || '')}</textarea></div>
+              <div class="form-group"><label class="form-label">LinkedIn URL</label><input id="set-linkedin" class="form-control" value="${escapeHtml(c.linkedin || '')}" /></div>
+              <div class="form-group"><label class="form-label">Instagram URL</label><input id="set-instagram" class="form-control" value="${escapeHtml(c.instagram || '')}" /></div>
+              <div class="form-group"><label class="form-label">YouTube URL</label><input id="set-youtube" class="form-control" value="${escapeHtml(c.youtube || '')}" /></div>
 
               <button type="submit" class="btn-action" style="margin-top:1.5rem; padding:1rem;">Deploy Updated Settings</button>
             </form>
-          </div>
-        `;
+          </div>`;
       } catch (err) {
         showToast("Failed to load settings: " + err.message);
       }
@@ -1176,105 +1693,173 @@
           youtube: document.getElementById("set-youtube").value,
         }
       };
-
       try {
         await apiRequest("/api/site_config", "PUT", payload);
-        showToast("✓ Site configuration deployed successfully!");
+        showToast("Site configuration deployed successfully");
       } catch (err) {
         showToast("Failed to save settings: " + err.message);
       }
     }
 
-    // ----------------------------------------------------
     // 7. Media Hub View
-    // ----------------------------------------------------
     async function renderMediaView() {
       try {
         const res = await apiRequest("/api/media");
         const list = res.media || [];
-
         document.getElementById("app-content").innerHTML = `
           <div class="dropzone" id="dropzone" onclick="document.getElementById('media-upload-input').click()">
-            <div style="font-size:2rem; margin-bottom:0.5rem;">📁</div>
-            <h3 style="font-size:1.1rem; font-weight:800; text-transform:uppercase;">Upload New Media Asset</h3>
-            <p style="color:var(--text-muted); font-size:0.85rem; margin-top:0.25rem;">Select file or drag & drop image/PDF (Max 25MB, validated magic bytes)</p>
+            <div style="font-family:var(--font-mono); font-size:0.78rem; letter-spacing:0.25em; color:var(--valo-green); margin-bottom:0.5rem;">// MEDIA INGESTION TERMINAL</div>
+            <h3 style="font-size:1.2rem; font-weight:700; text-transform:uppercase;">Upload New Media Asset</h3>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-top:0.35rem;">Select file or drag & drop image/PDF (Max 25MB, validated magic bytes)</p>
             <input type="file" id="media-upload-input" accept="image/*,application/pdf" style="display:none;" onchange="handleMediaUpload(event)" />
           </div>
-
           <div class="toolbar">
-            <h3 style="font-size:1.05rem; font-weight:700; text-transform:uppercase;">Asset Repository (${list.length} Files)</h3>
+            <div><div class="section-hud-num">07 // REPOSITORY</div><h3 style="font-size:1.15rem; font-weight:700; text-transform:uppercase;">Asset Vault (${list.length} Files)</h3></div>
             <div class="search-box">
-              <span class="search-icon">🔍</span>
-              <input type="text" class="search-input" placeholder="Search files..." oninput="filterMediaGrid(this.value)" />
+              <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+              <input type="text" class="search-input" placeholder="Search vault files..." oninput="filterMediaGrid(this.value)" />
             </div>
           </div>
-
           <div class="media-grid" id="media-grid">
             ${list.map(f => `
               <div class="media-card" data-name="${escapeHtml(f.name.toLowerCase())}">
-                ${f.isImage ? `<img src="${sanitizeUrl(f.url)}" class="media-preview" onerror="this.src='/images/gallery/Member Pic.jpg.jpeg'" />` : `<div class="media-preview" style="display:flex; align-items:center; justify-content:center; font-size:2.5rem;">📄</div>`}
+                ${f.isImage ? `<img src="${sanitizeUrl(f.url)}" class="media-preview" onerror="this.src='/images/gallery/gallery-01.jpeg'" />` : `<div class="media-preview" style="display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:0.85rem; color:var(--valo-green);">[PDF]</div>`}
                 <div class="media-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
-                <div style="font-size:0.7rem; color:#64748b; margin-bottom:0.4rem;">${(f.size/1024).toFixed(1)} KB</div>
+                <div class="card-id" style="margin-bottom:0.45rem;">${(f.size/1024).toFixed(1)} KB</div>
                 <div class="media-actions">
                   <button class="btn-sm btn-edit" style="flex:1;" onclick="copyToClipboard('${escapeHtml(f.url)}')">Copy Path</button>
                   <button class="btn-sm btn-delete" onclick="deleteMediaFile('${escapeHtml(f.name)}')">Delete</button>
                 </div>
               </div>
             `).join('')}
-          </div>
-        `;
-
+          </div>`;
         setupDropzone();
       } catch (err) {
         showToast("Failed to load media: " + err.message);
       }
     }
 
+    // 8. Access Vault & Super Admin Controls
+    async function renderAccountView() {
+      try {
+        const meRes = await apiRequest("/api/auth/me");
+        currentUser = meRes.user;
+        updateUserChrome();
+        const isSuper = currentUser.role === "super_admin";
+
+        let usersHtml = "";
+        if (isSuper) {
+          const roster = await apiRequest("/api/superadmin/users");
+          usersHtml = `
+            <div style="margin-top:2.25rem; border-top:1px solid rgba(255,255,255,0.08); padding-top:1.75rem;">
+              <h3 style="font-family:var(--font-mono); font-size:0.82rem; letter-spacing:0.18em; color:var(--valo-green); text-transform:uppercase; margin-bottom:1rem;">03 // MongoDB Registered Accounts (${roster.total})</h3>
+              <div style="display:flex; flex-direction:column; gap:0.65rem;">
+                ${roster.users.map(u => `
+                  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.85rem 1rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.08);">
+                    <div>
+                      <div style="font-family:var(--font-mono); font-size:0.82rem; font-weight:700;">${escapeHtml(u.email)}</div>
+                      <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted);">Sponsored by: ${escapeHtml(u.createdBy || 'system')}</div>
+                    </div>
+                    <span class="badge-tactical ${u.role === 'super_admin' ? 'badge-super' : ''}" style="margin:0;">${u.role === 'super_admin' ? 'SUPER ADMIN' : 'ADMIN'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+        }
+
+        document.getElementById("app-content").innerHTML = `
+          <div class="settings-panel">
+            <div style="margin-bottom:2rem; border-bottom:1px solid rgba(22,255,141,0.2); padding-bottom:1.1rem;">
+              <span class="badge-tactical ${isSuper ? 'badge-super' : ''}" style="margin-bottom:0.75rem;">
+                <span class="pulse-dot"></span>
+                <span>${isSuper ? 'SUPER ADMIN CLEARANCE' : 'ADMIN CLEARANCE'}</span>
+              </span>
+              <h2 style="font-size:1.55rem; font-weight:700; text-transform:uppercase;">Access Vault &amp; Authorization Hash</h2>
+              <p style="color:var(--text-muted); font-size:0.85rem; margin-top:0.35rem;">
+                ${isSuper ? 'As Super Admin, your authorization hash can register both new Admins and Super Admins, and you control global Cloudinary rendering.' : 'As Admin, your authorization hash can sponsor new Admin accounts.'}
+              </p>
+            </div>
+
+            <div style="margin-bottom:1.75rem;">
+              <div class="form-label">Signed-In Account Email</div>
+              <div style="font-family:var(--font-mono); font-size:0.95rem; color:#fff;">${escapeHtml(currentUser.email)}</div>
+            </div>
+
+            <div>
+              <div class="form-label">Your Sponsor Authorization Hash</div>
+              <div class="hash-vault-box">
+                <span class="hash-code" id="my-auth-hash">${escapeHtml(currentUser.authHash)}</span>
+                <div style="display:flex; gap:0.5rem;">
+                  <button type="button" class="btn-sm btn-edit" onclick="copyToClipboard('${escapeHtml(currentUser.authHash)}')">Copy Hash</button>
+                  <button type="button" class="btn-sm btn-delete" onclick="rotateMyHash()">Rotate Hash</button>
+                </div>
+              </div>
+              <p style="font-size:0.78rem; color:var(--text-muted);">Share only with trusted personnel registering a new account. Rotating invalidates the previous hash immediately.</p>
+            </div>
+
+            ${isSuper ? `
+              <div style="margin-top:2rem; padding:1.25rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.3); display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                <div>
+                  <div class="form-label" style="margin-bottom:0.25rem;">Super Admin // Cloudinary Image Render Toggle</div>
+                  <p style="font-size:0.8rem; color:var(--text-muted);">Current mode: <strong>${cloudinaryEnabled ? 'Cloudinary AVIF CDN Enabled' : 'Bypassed — Local Website Images Active'}</strong></p>
+                </div>
+                <button type="button" class="cloud-switch-btn ${cloudinaryEnabled ? '' : 'off'}" onclick="toggleCloudinaryRender()">
+                  <span>${cloudinaryEnabled ? 'CLOUDINARY: ON' : 'CLOUDINARY: OFF'}</span>
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </button>
+              </div>
+            ` : ''}
+
+            ${usersHtml}
+          </div>`;
+      } catch (err) {
+        showToast("Failed to load account vault: " + err.message);
+      }
+    }
+
+    async function rotateMyHash() {
+      if (!confirm("Generate a new authorization hash? Your previous hash will stop working.")) return;
+      try {
+        const res = await apiRequest("/api/auth/rotate-hash", "POST");
+        currentUser.authHash = res.authHash;
+        showToast("Authorization hash rotated");
+        renderAccountView();
+      } catch (err) {
+        showToast("Rotate failed: " + err.message);
+      }
+    }
+
     function setupDropzone() {
       const dz = document.getElementById("dropzone");
       if (!dz) return;
-      ["dragenter", "dragover"].forEach(ev => {
-        dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("dragover"); });
-      });
-      ["dragleave", "drop"].forEach(ev => {
-        dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("dragover"); });
-      });
-      dz.addEventListener("drop", (e) => {
-        const file = e.dataTransfer?.files[0];
-        if (file) uploadFile(file);
-      });
+      ["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("dragover"); }));
+      ["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("dragover"); }));
+      dz.addEventListener("drop", (e) => { const file = e.dataTransfer?.files[0]; if (file) uploadFile(file); });
     }
 
-    function handleMediaUpload(e) {
-      const file = e.target.files[0];
-      if (file) uploadFile(file);
-    }
+    function handleMediaUpload(e) { const file = e.target.files[0]; if (file) uploadFile(file); }
 
     async function uploadFile(file) {
       const reader = new FileReader();
       reader.onload = async () => {
         try {
           const res = await apiRequest("/api/upload", "POST", { filename: file.name, data: reader.result });
-          showToast(`✓ Uploaded ${res.name}`);
+          showToast(`Uploaded ${res.name}`);
           switchTab("media");
           fetchStats();
-        } catch (err) {
-          showToast("Upload error: " + err.message);
-        }
+        } catch (err) { showToast("Upload error: " + err.message); }
       };
       reader.readAsDataURL(file);
     }
 
     async function deleteMediaFile(name) {
-      if (!confirm(`Are you sure you want to permanently delete "${name}"?`)) return;
+      if (!confirm(`Permanently delete "${name}"?`)) return;
       try {
         await apiRequest(`/api/media/${encodeURIComponent(name)}`, "DELETE");
-        showToast("✓ File deleted");
+        showToast("File deleted");
         switchTab("media");
         fetchStats();
-      } catch (err) {
-        showToast("Delete failed: " + err.message);
-      }
+      } catch (err) { showToast("Delete failed: " + err.message); }
     }
 
     function filterMediaGrid(q) {
@@ -1286,206 +1871,77 @@
 
     function copyToClipboard(text) {
       navigator.clipboard.writeText(text);
-      showToast(`Copied "${text}" to clipboard!`);
+      showToast(`Copied to clipboard`);
     }
 
-    // ----------------------------------------------------
-    // Modal Form & CRUD
-    // ----------------------------------------------------
     function openCreateModal(collection) {
       editingId = null;
-      document.getElementById("modal-title").textContent = `Create New ${collection.slice(0, -1)}`;
+      document.getElementById("modal-title").textContent = `// Create ${collection.slice(0, -1)}`;
       renderFormFields(collection, {});
       document.getElementById("modal-container").classList.add("open");
     }
 
     function openEditModal(collection, id) {
       editingId = id;
-      document.getElementById("modal-title").textContent = `Edit ${collection.slice(0, -1)}`;
+      document.getElementById("modal-title").textContent = `// Edit ${collection.slice(0, -1)}`;
       const items = collectionData[collection] || [];
       const item = items.find(i => i.id === id) || {};
       renderFormFields(collection, item);
       document.getElementById("modal-container").classList.add("open");
     }
 
-    function closeModal() {
-      document.getElementById("modal-container").classList.remove("open");
-    }
+    function closeModal() { document.getElementById("modal-container").classList.remove("open"); }
 
     function renderFormFields(collection, data) {
       const f = document.getElementById("modal-fields");
-
       if (collection === "events") {
         f.innerHTML = `
-          <div class="form-group">
-            <label class="form-label">Event Title *</label>
-            <input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required />
+          <div class="form-group"><label class="form-label">Event Title *</label><input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required /></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+            <div class="form-group"><label class="form-label">Category</label><select name="category" class="form-control"><option value="upcoming" ${computeEventStatus(data)==='upcoming'?'selected':''}>Upcoming</option><option value="ongoing" ${computeEventStatus(data)==='ongoing'?'selected':''}>Ongoing</option><option value="past" ${computeEventStatus(data)==='past'?'selected':''}>Past</option></select></div>
+            <div class="form-group"><label class="form-label">Date</label><input name="date" class="form-control" value="${escapeHtml(data.date || formatEventTiming(data))}" required /></div>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Category</label>
-              <select name="category" class="form-control">
-                <option value="upcoming" ${data.category==='upcoming'?'selected':''}>Upcoming</option>
-                <option value="ongoing" ${data.category==='ongoing'?'selected':''}>Ongoing</option>
-                <option value="past" ${data.category==='past'?'selected':''}>Past</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Date (e.g. March 15, 2026)</label>
-              <input name="date" class="form-control" value="${escapeHtml(data.date||'')}" required />
-            </div>
+            <div class="form-group"><label class="form-label">Time</label><input name="time" class="form-control" value="${escapeHtml(data.time||'')}" /></div>
+            <div class="form-group"><label class="form-label">Location *</label><input name="location" class="form-control" value="${escapeHtml(data.location||'')}" required /></div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Time (e.g. 08:00 AM)</label>
-              <input name="time" class="form-control" value="${escapeHtml(data.time||'')}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Location / Venue</label>
-              <input name="location" class="form-control" value="${escapeHtml(data.location||'')}" required />
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Banner Image URL</label>
-            <input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" />
-            <div class="img-upload-row">
-              <input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" />
-              <button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Image</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Short Summary</label>
-            <textarea name="description" class="form-control" required>${escapeHtml(data.description||'')}</textarea>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Full Dossier Description</label>
-            <textarea name="longDescription" class="form-control" style="min-height:120px;">${escapeHtml(data.longDescription||'')}</textarea>
-          </div>
-        `;
+          <div class="form-group"><label class="form-label">Banner Image URL</label><input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" /><div class="img-upload-row"><input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" /><button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Image</button></div></div>
+          <div class="form-group"><label class="form-label">Short Summary *</label><textarea name="description" class="form-control" required>${escapeHtml(data.description||'')}</textarea></div>
+          <div class="form-group"><label class="form-label">Full Dossier Description</label><textarea name="longDescription" class="form-control" style="min-height:110px;">${escapeHtml(data.longDescription||'')}</textarea></div>`;
       } else if (collection === "members") {
         f.innerHTML = `
-          <div class="form-group">
-            <label class="form-label">Full Name *</label>
-            <input name="name" class="form-control" value="${escapeHtml(data.name||'')}" required />
+          <div class="form-group"><label class="form-label">Full Name *</label><input name="name" class="form-control" value="${escapeHtml(data.name||'')}" required /></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+            <div class="form-group"><label class="form-label">Role *</label><input name="role" class="form-control" value="${escapeHtml(data.role||'')}" required /></div>
+            <div class="form-group"><label class="form-label">Category</label><select name="category" class="form-control"><option value="core" ${data.category==='core'?'selected':''}>Core</option><option value="executive" ${data.category==='executive'?'selected':''}>Executive</option><option value="advisor" ${data.category==='advisor'?'selected':''}>Advisor</option><option value="faculty" ${data.category==='faculty'?'selected':''}>Faculty</option><option value="past" ${data.category==='past'?'selected':''}>Past</option></select></div>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Role / Designation *</label>
-              <input name="role" class="form-control" value="${escapeHtml(data.role||'')}" placeholder="e.g. President" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Category</label>
-              <select name="category" class="form-control">
-                <option value="core" ${data.category==='core'?'selected':''}>Core Team</option>
-                <option value="executive" ${data.category==='executive'?'selected':''}>Executive</option>
-                <option value="advisor" ${data.category==='advisor'?'selected':''}>Advisor</option>
-                <option value="faculty" ${data.category==='faculty'?'selected':''}>Faculty</option>
-                <option value="past" ${data.category==='past'?'selected':''}>Past</option>
-              </select>
-            </div>
+            <div class="form-group"><label class="form-label">Tenure</label><input name="tenure" class="form-control" value="${escapeHtml(data.tenure||'2026 - 2027')}" /></div>
+            <div class="form-group"><label class="form-label">Legacy</label><select name="legacy" class="form-control"><option value="" ${!data.legacy?'selected':''}>None</option><option value="founder" ${data.legacy==='founder'?'selected':''}>Founder</option></select></div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Tenure</label>
-              <input name="tenure" class="form-control" value="${escapeHtml(data.tenure||'2026 - 2027')}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Legacy Status</label>
-              <select name="legacy" class="form-control">
-                <option value="" ${!data.legacy?'selected':''}>None</option>
-                <option value="founder" ${data.legacy==='founder'?'selected':''}>Founder</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Profile Picture URL</label>
-            <input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" />
-            <div class="img-upload-row">
-              <input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" />
-              <button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Picture</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">LinkedIn Profile URL</label>
-            <input name="linkedin" class="form-control" value="${escapeHtml(data.socials?.linkedin||'')}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">GitHub Profile URL</label>
-            <input name="github" class="form-control" value="${escapeHtml(data.socials?.github||'')}" />
-          </div>
-        `;
+          <div class="form-group"><label class="form-label">Profile Picture URL</label><input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" /><div class="img-upload-row"><input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" /><button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Picture</button></div></div>
+          <div class="form-group"><label class="form-label">LinkedIn URL</label><input name="linkedin" class="form-control" value="${escapeHtml(data.socials?.linkedin||'')}" /></div>
+          <div class="form-group"><label class="form-label">GitHub URL</label><input name="github" class="form-control" value="${escapeHtml(data.socials?.github||'')}" /></div>`;
       } else if (collection === "achievements") {
         f.innerHTML = `
-          <div class="form-group">
-            <label class="form-label">Milestone Title *</label>
-            <input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required />
-          </div>
+          <div class="form-group"><label class="form-label">Milestone Title *</label><input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required /></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Year (e.g. 2026) *</label>
-              <input name="year" class="form-control" value="${escapeHtml(data.year||'2026')}" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Icon Badge</label>
-              <select name="icon" class="form-control">
-                <option value="Award" ${data.icon==='Award'?'selected':''}>Award</option>
-                <option value="Trophy" ${data.icon==='Trophy'?'selected':''}>Trophy</option>
-                <option value="Globe" ${data.icon==='Globe'?'selected':''}>Globe</option>
-                <option value="Star" ${data.icon==='Star'?'selected':''}>Star</option>
-                <option value="Shield" ${data.icon==='Shield'?'selected':''}>Shield</option>
-              </select>
-            </div>
+            <div class="form-group"><label class="form-label">Year *</label><input name="year" class="form-control" value="${escapeHtml(data.year||'2026')}" required /></div>
+            <div class="form-group"><label class="form-label">Icon</label><select name="icon" class="form-control"><option value="Award" ${data.icon==='Award'?'selected':''}>Award</option><option value="Trophy" ${data.icon==='Trophy'?'selected':''}>Trophy</option><option value="Globe" ${data.icon==='Globe'?'selected':''}>Globe</option><option value="Star" ${data.icon==='Star'?'selected':''}>Star</option><option value="Shield" ${data.icon==='Shield'?'selected':''}>Shield</option></select></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Certificate / Proof Image URL</label>
-            <input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" />
-            <div class="img-upload-row">
-              <input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" />
-              <button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Proof</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Summary *</label>
-            <textarea name="description" class="form-control" required>${escapeHtml(data.description||'')}</textarea>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Detailed Full Record</label>
-            <textarea name="longDescription" class="form-control">${escapeHtml(data.longDescription||'')}</textarea>
-          </div>
-        `;
+          <div class="form-group"><label class="form-label">Proof Image URL</label><input name="image" id="field-image" class="form-control" value="${escapeHtml(data.image||'')}" /><div class="img-upload-row"><input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" /><button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Proof</button></div></div>
+          <div class="form-group"><label class="form-label">Summary *</label><textarea name="description" class="form-control" required>${escapeHtml(data.description||'')}</textarea></div>
+          <div class="form-group"><label class="form-label">Detailed Record</label><textarea name="longDescription" class="form-control">${escapeHtml(data.longDescription||'')}</textarea></div>`;
       } else if (collection === "magazines") {
         f.innerHTML = `
-          <div class="form-group">
-            <label class="form-label">Publication Title *</label>
-            <input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required />
-          </div>
+          <div class="form-group"><label class="form-label">Publication Title *</label><input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required /></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group">
-              <label class="form-label">Edition Volume *</label>
-              <input name="edition" class="form-control" value="${escapeHtml(data.edition||'')}" placeholder="Vol. III: Future Horizons" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Academic Year *</label>
-              <input name="year" class="form-control" value="${escapeHtml(data.year||'2025-2026')}" required />
-            </div>
+            <div class="form-group"><label class="form-label">Edition *</label><input name="edition" class="form-control" value="${escapeHtml(data.edition||'')}" required /></div>
+            <div class="form-group"><label class="form-label">Academic Year *</label><input name="year" class="form-control" value="${escapeHtml(data.year||'2025-2026')}" required /></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Cover Image URL</label>
-            <input name="coverImage" id="field-image" class="form-control" value="${escapeHtml(data.coverImage||'')}" />
-            <div class="img-upload-row">
-              <input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" />
-              <button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Cover</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">PDF Document URL / Path *</label>
-            <input name="pdfUrl" id="field-pdf" class="form-control" value="${escapeHtml(data.pdfUrl||'')}" placeholder="/pdfs/report.pdf" required />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Description</label>
-            <textarea name="description" class="form-control">${escapeHtml(data.description||'')}</textarea>
-          </div>
-        `;
+          <div class="form-group"><label class="form-label">Cover Image URL</label><input name="coverImage" id="field-image" class="form-control" value="${escapeHtml(data.coverImage||'')}" /><div class="img-upload-row"><input type="file" id="inline-file" accept="image/*" style="display:none;" onchange="handleInlineImageUpload(event, 'field-image')" /><button type="button" class="btn-sm btn-edit" onclick="document.getElementById('inline-file').click()">Upload Cover</button></div></div>
+          <div class="form-group"><label class="form-label">PDF URL *</label><input name="pdfUrl" id="field-pdf" class="form-control" value="${escapeHtml(data.pdfUrl||'')}" required /></div>
+          <div class="form-group"><label class="form-label">Description</label><textarea name="description" class="form-control">${escapeHtml(data.description||'')}</textarea></div>`;
       }
     }
 
@@ -1497,10 +1953,8 @@
         try {
           const res = await apiRequest("/api/upload", "POST", { filename: file.name, data: reader.result });
           document.getElementById(targetInputId).value = res.url;
-          showToast(`✓ Image uploaded: ${res.name}`);
-        } catch (err) {
-          showToast("Upload failed: " + err.message);
-        }
+          showToast(`Image uploaded: ${res.name}`);
+        } catch (err) { showToast("Upload failed: " + err.message); }
       };
       reader.readAsDataURL(file);
     }
@@ -1509,67 +1963,57 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const payload = {};
-      for (const [k, v] of fd.entries()) {
-        payload[k] = v;
-      }
-
-      // Structure socials for members
+      for (const [k, v] of fd.entries()) payload[k] = v;
       if (currentTab === "members") {
-        payload.socials = {
-          linkedin: payload.linkedin || "",
-          github: payload.github || ""
-        };
+        payload.socials = { linkedin: payload.linkedin || "", github: payload.github || "" };
         delete payload.linkedin;
         delete payload.github;
       }
-
       try {
         if (editingId) {
           await apiRequest(`/api/${currentTab}/${editingId}`, "PUT", payload);
-          showToast("✓ Entry updated successfully");
+          showToast("Entry updated successfully");
         } else {
           await apiRequest(`/api/${currentTab}`, "POST", payload);
-          showToast("✓ New entry created");
+          showToast("New entry created");
         }
         closeModal();
         loadCollection(currentTab);
         fetchStats();
-      } catch (err) {
-        showToast("Error saving: " + err.message);
-      }
+      } catch (err) { showToast("Error saving: " + err.message); }
     }
 
     async function deleteItem(collection, id) {
-      if (!confirm(`Are you sure you want to permanently delete this item?`)) return;
+      if (!confirm(`Permanently delete this item?`)) return;
       try {
         await apiRequest(`/api/${collection}/${id}`, "DELETE");
-        showToast("✓ Item deleted");
+        showToast("Item deleted");
         loadCollection(collection);
         fetchStats();
-      } catch (err) {
-        showToast("Delete failed: " + err.message);
-      }
+      } catch (err) { showToast("Delete failed: " + err.message); }
     }
 
-    function initApp() {
-      fetchStats();
-      switchTab("events");
+    async function initApp() {
+      updateUserChrome();
+      await fetchStats();
+      loadCollection("events");
     }
 
-    // Auto-login verification via session endpoint
     window.addEventListener("DOMContentLoaded", async () => {
       try {
-        const token = sessionStorage.getItem("greenovation_cms_token");
         const res = await fetch("/api/auth/verify", {
-          headers: token ? { "Authorization": `Bearer ${token}` } : {},
+          headers: { "Authorization": `Bearer ${sessionStorage.getItem("greenovation_cms_token") || ""}` },
           credentials: "include"
         });
         const data = await res.json();
-        if (data.authenticated) {
+        if (data.authenticated && data.user) {
+          currentUser = data.user;
           document.getElementById("gatekeeper").style.display = "none";
           initApp();
         }
-      } catch {}
+      } catch {
+        console.log("Waiting for clearance login...");
+      }
     });
   </script>
 </body>

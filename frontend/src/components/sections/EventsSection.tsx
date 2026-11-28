@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Calendar, MapPin, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Event } from '../../types';
 import { SectionHeader, ValoButton } from '../ui/Shared';
+import { CloudImage } from '../ui/CloudImage';
 import { valoAudio } from '../../utils/audio';
 
 const toMilliseconds = (timestamp: number): number => {
@@ -215,9 +216,10 @@ export const EventsSection: React.FC = () => {
         }}
       >
         <div className="relative aspect-[4/5] overflow-hidden clip-path-valo bg-valo-dark">
-          <img 
+          <CloudImage 
             src={event.image} 
             alt={event.title}
+            maxWidth={900}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-70 group-hover:opacity-100"
             referrerPolicy="no-referrer"
           />
@@ -435,7 +437,7 @@ export const EventsSection: React.FC = () => {
                   </button>
                   <div className="grid md:grid-cols-2">
                     <div className="h-64 md:h-auto">
-                      <img src={selectedEvent.image} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <CloudImage src={selectedEvent.image} alt={selectedEvent.title} maxWidth={1400} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                     </div>
                     <div className="p-8 md:p-12">
                       <div className="flex items-center gap-2 mb-4">

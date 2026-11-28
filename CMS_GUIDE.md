@@ -1,6 +1,6 @@
 # Greenovation Club - Custom Headless CMS Guide
 
-This project features a **Custom Headless Content Management Service & Command Center** built directly into `backend/`, replacing Decap CMS with an instant, zero-dependency, tailored system.
+This project features a **Custom Headless Content Management Service & Command Center** built with Python **Flask** in `backend/app.py`, replacing Decap CMS with a tailored local CMS system.
 
 ---
 

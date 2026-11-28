@@ -5,6 +5,7 @@ import { Footer } from './components/layout/Footer';
 import { valoAudio } from './utils/audio';
 import { BackgroundParticles } from './components/layout/BackgroundParticles';
 import { initGlobalGlitchHover } from './utils/glitchHover';
+import { initCloudinaryConfig } from './utils/cloudinary';
 
 // Pages
 import { HomePage } from './pages/HomePage';
@@ -167,8 +168,9 @@ export default function App() {
     };
   }, []);
 
-  // Global Button & Link Glitch Hover Animation
+  // Global Button & Link Glitch Hover Animation + Runtime Cloudinary Toggle Sync
   useEffect(() => {
+    initCloudinaryConfig();
     const cleanup = initGlobalGlitchHover();
     return cleanup;
   }, []);
