@@ -4,6 +4,8 @@
   "private": true,
   "description": "Greenovation Club - Decoupled Frontend & Hardened Custom CMS",
   "scripts": {
+    "postinstall": "npm --prefix frontend install",
+    "prebuild": "npm --prefix frontend install",
     "dev": "npm --prefix frontend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
