@@ -4,6 +4,7 @@ from datetime import timedelta, timezone
 
 from flask import Blueprint, request
 
+from ..auth_queue import get_auth_queue_status, queued_auth
 from ..config import (
     ACCOUNT_LOCK_SEC,
     EMAIL_RE,
@@ -192,32 +193,43 @@ def _handle_register(forced_role: str | None = None):
     )
 
 
+@auth_bp.route("/api/auth/queue-status", methods=["GET"])
+def auth_queue_status():
+    return json_response(200, {"queue": get_auth_queue_status()})
+
+
 @auth_bp.route("/api/auth/login", methods=["POST"])
+@queued_auth
 def auth_login():
     return _handle_login(None)
 
 
 @auth_bp.route("/api/admin/auth/login", methods=["POST"])
+@queued_auth
 def admin_auth_login():
     return _handle_login("admin")
 
 
 @auth_bp.route("/api/superadmin/auth/login", methods=["POST"])
+@queued_auth
 def superadmin_auth_login():
     return _handle_login("super_admin")
 
 
 @auth_bp.route("/api/auth/register", methods=["POST"])
+@queued_auth
 def auth_register():
     return _handle_register(None)
 
 
 @auth_bp.route("/api/admin/auth/register", methods=["POST"])
+@queued_auth
 def admin_auth_register():
     return _handle_register("admin")
 
 
 @auth_bp.route("/api/superadmin/auth/register", methods=["POST"])
+@queued_auth
 def superadmin_auth_register():
     return _handle_register("super_admin")
 
@@ -225,6 +237,7 @@ def superadmin_auth_register():
 @auth_bp.route("/api/auth/forgot-password", methods=["POST"])
 @auth_bp.route("/api/admin/auth/forgot-password", methods=["POST"])
 @auth_bp.route("/api/superadmin/auth/forgot-password", methods=["POST"])
+@queued_auth
 def auth_forgot_password():
     limited, retry_after = check_rate_limit(get_client_ip(), "auth_forgot", 5, 15 * 60)
     if limited:
@@ -274,6 +287,7 @@ def auth_forgot_password():
 @auth_bp.route("/api/auth/reset-password", methods=["POST"])
 @auth_bp.route("/api/admin/auth/reset-password", methods=["POST"])
 @auth_bp.route("/api/superadmin/auth/reset-password", methods=["POST"])
+@queued_auth
 def auth_reset_password():
     limited, retry_after = check_rate_limit(get_client_ip(), "auth_reset", 10, 15 * 60)
     if limited:
@@ -322,6 +336,7 @@ def auth_reset_password():
 @auth_bp.route("/api/auth/verify", methods=["GET"])
 @auth_bp.route("/api/admin/auth/verify", methods=["GET"])
 @auth_bp.route("/api/superadmin/auth/verify", methods=["GET"])
+@queued_auth
 def auth_verify():
     user = get_current_user()
     if not user:

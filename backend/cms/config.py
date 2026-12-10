@@ -133,6 +133,10 @@ else:
 
 KEEP_ALIVE_INTERVAL_SECONDS = max(60, int(os.environ.get("KEEP_ALIVE_INTERVAL_SECONDS", "600") or 600))
 
+AUTH_QUEUE_MAX_CONCURRENCY = max(1, int(os.environ.get("AUTH_QUEUE_MAX_CONCURRENCY", "3") or 3))
+AUTH_QUEUE_MAX_SIZE = max(1, int(os.environ.get("AUTH_QUEUE_MAX_SIZE", "60") or 60))
+AUTH_QUEUE_TIMEOUT_SECONDS = max(1.0, float(os.environ.get("AUTH_QUEUE_TIMEOUT_SECONDS", "25") or 25))
+
 DEFAULT_ALLOWED_ORIGINS.add("https://gcmsitbackendcommand.onrender.com")
 if RENDER_EXTERNAL_URL:
     DEFAULT_ALLOWED_ORIGINS.add(RENDER_EXTERNAL_URL)

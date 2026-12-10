@@ -91,20 +91,30 @@ export async function smartApiFetch(
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
     const url = `${candidate}${path}`;
-    try {
-      const res = await fetch(url, { cache: 'no-store', ...init });
-      if (
-        !res.ok &&
-        [404, 405, 501, 503].includes(res.status) &&
-        i < candidates.length - 1
-      ) {
-        lastRes = res;
-        lastBase = candidate;
-        continue;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { cache: 'no-store', ...init });
+        if (res.status === 503 && attempt < 2) {
+          const retryHdr = Number(res.headers.get('Retry-After') || '0');
+          if (retryHdr > 0) {
+            await new Promise((r) => setTimeout(r, Math.min(4000, Math.max(500, retryHdr * 1000))));
+            continue;
+          }
+        }
+        if (
+          !res.ok &&
+          [404, 405, 501, 503].includes(res.status) &&
+          i < candidates.length - 1
+        ) {
+          lastRes = res;
+          lastBase = candidate;
+          break;
+        }
+        return { res, apiBase: candidate };
+      } catch (err) {
+        lastErr = err;
+        break;
       }
-      return { res, apiBase: candidate };
-    } catch (err) {
-      lastErr = err;
     }
   }
 

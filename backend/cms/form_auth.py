@@ -22,6 +22,7 @@ from .db import (
     submission_logs_col,
     submissions_col,
 )
+from .deploy import read_collection_for_request
 from .security import sha256_hex, utc_now
 from .vpn_check import is_public_ip
 
@@ -225,7 +226,7 @@ def terminate_form_session(raw_token: str | None) -> bool:
 def get_form_policy(scope: str | None) -> dict:
     clean_scope = str(scope or "").strip()
     if clean_scope == "recruitment":
-        cfg = read_data_file("site_config.json") or {}
+        cfg = read_collection_for_request("site_config") or {}
         rec = cfg.get("recruitment") or {}
         return {
             "scope": "recruitment",
@@ -239,7 +240,7 @@ def get_form_policy(scope: str | None) -> dict:
 
     if clean_scope.startswith("events:"):
         event_id = clean_scope.split(":", 1)[1]
-        events = read_data_file("events.json") or []
+        events = read_collection_for_request("events", expected_id=event_id) or []
         ev_list = events if isinstance(events, list) else (events.get("events") or [])
         ev = next((e for e in ev_list if isinstance(e, dict) and e.get("id") == event_id), None)
         is_past = False

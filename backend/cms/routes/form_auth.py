@@ -3,6 +3,7 @@ from datetime import timezone
 
 from flask import Blueprint, request
 
+from ..auth_queue import get_auth_queue_status, queued_auth
 from ..form_auth import (
     create_form_challenge,
     get_form_policy,
@@ -19,7 +20,13 @@ from ..vpn_check import check_vpn_or_proxy
 form_auth_bp = Blueprint("form_auth", __name__)
 
 
+@form_auth_bp.route("/api/form-auth/queue-status", methods=["GET"])
+def form_auth_queue_status():
+    return json_response(200, {"queue": get_auth_queue_status()})
+
+
 @form_auth_bp.route("/api/form-auth/status", methods=["GET"])
+@queued_auth
 def form_auth_status():
     client_ip = get_client_ip()
     user_agent = request.headers.get("User-Agent") or ""
@@ -69,6 +76,7 @@ def form_auth_status():
 
 
 @form_auth_bp.route("/api/form-auth/challenge", methods=["POST"])
+@queued_auth
 def form_auth_challenge():
     client_ip = get_client_ip()
     limited, retry_after = check_rate_limit(client_ip, "form_auth_challenge", 30, 60)
@@ -125,6 +133,7 @@ def form_auth_challenge():
 
 
 @form_auth_bp.route("/api/form-auth/verify", methods=["POST"])
+@queued_auth
 def form_auth_verify():
     client_ip = get_client_ip()
     limited, retry_after = check_rate_limit(client_ip, "form_auth_verify", 20, 60)
@@ -189,6 +198,7 @@ def form_auth_verify():
 
 
 @form_auth_bp.route("/api/form-auth/terminate", methods=["POST"])
+@queued_auth
 def form_auth_terminate():
     token = get_submission_token_from_request()
     if not token:
