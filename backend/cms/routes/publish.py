@@ -11,6 +11,7 @@ from ..deploy import (
     start_publish_job,
     sync_from_live_target,
 )
+from ..keep_alive import get_keep_alive_status
 from ..security import error_response, get_current_user, json_response, utc_now
 
 publish_bp = Blueprint("publish", __name__)
@@ -80,6 +81,7 @@ def api_health():
             "uptimeSeconds": int(time.monotonic() - START_TIME),
             "timestamp": utc_now().isoformat(),
             "collections": list(VALID_COLLECTIONS.keys()),
+            "keepAlive": get_keep_alive_status(),
         },
     )
 

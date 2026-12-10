@@ -112,3 +112,28 @@ GITHUB_REPO = os.environ.get("GITHUB_REPO", "Greenovation-Club-MSIT/Project-Gree
 GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main").strip()
 GITHUB_WORKFLOW_FILE = os.environ.get("GITHUB_WORKFLOW_FILE", "deploy.yml").strip()
 
+RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+_raw_keep_alive_url = os.environ.get("KEEP_ALIVE_URL", "").strip()
+if _raw_keep_alive_url:
+    KEEP_ALIVE_URL = _raw_keep_alive_url
+elif RENDER_EXTERNAL_URL:
+    KEEP_ALIVE_URL = f"{RENDER_EXTERNAL_URL}/api/health"
+elif IS_PROD:
+    KEEP_ALIVE_URL = "https://gcmsitbackendcommand.onrender.com/api/health"
+else:
+    KEEP_ALIVE_URL = ""
+
+_keep_alive_env = os.environ.get("KEEP_ALIVE_ENABLED", "").strip().lower()
+if _keep_alive_env in {"1", "true", "yes", "on"}:
+    KEEP_ALIVE_ENABLED = True
+elif _keep_alive_env in {"0", "false", "no", "off"}:
+    KEEP_ALIVE_ENABLED = False
+else:
+    KEEP_ALIVE_ENABLED = bool(IS_PROD or os.environ.get("RENDER") or RENDER_EXTERNAL_URL)
+
+KEEP_ALIVE_INTERVAL_SECONDS = max(60, int(os.environ.get("KEEP_ALIVE_INTERVAL_SECONDS", "600") or 600))
+
+DEFAULT_ALLOWED_ORIGINS.add("https://gcmsitbackendcommand.onrender.com")
+if RENDER_EXTERNAL_URL:
+    DEFAULT_ALLOWED_ORIGINS.add(RENDER_EXTERNAL_URL)
+
