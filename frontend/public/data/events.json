@@ -24,7 +24,7 @@
     "title": "Prakriti 2.0",
     "description": "The second edition of our premier ecological festival promoting zero waste, climate action, and green innovations.",
     "startTime": 1742441400,
-    "endTime": 1742905800,
+    "endTime": 1743337800,
     "location": "MSIT Campus",
     "image": "/images/events/Prakriti2.0.jpeg",
     "longDescription": "Prakriti 2.0 expanded our eco-conscious mission with interactive workshops, upcycling competitions, and panel discussions on sustainable living and youth-driven climate initiatives."
@@ -45,7 +45,7 @@
     "description": "Awareness drive and symposium focused on clean air, emissions reduction, and local environmental health.",
     "startTime": 1768455000,
     "endTime": 1768465800,
-    "location": "MSIT Seminar Hall",
+    "location": "J.C Bose Auditorium, MSIT Campus",
     "image": "/images/events/Clean Air.jpeg",
     "longDescription": "Interactive session exploring urban air quality management, monitoring techniques, and actionable student-led green interventions to curb atmospheric pollutants."
   },
@@ -63,9 +63,9 @@
     "id": "e7",
     "title": "Gracias",
     "description": "A celebration and thanksgiving ceremony honouring contributors, volunteers, and sustainability champions.",
-    "startTime": 1786426200,
-    "endTime": 1786447800,
-    "location": "Main Auditorium",
+    "startTime": 1786167000,
+    "endTime": 1786188600,
+    "location": "ECE Seminar Hall",
     "image": "/images/events/Gracias.jpeg",
     "longDescription": "Annual felicitation ceremony dedicated to recognising outstanding volunteers, team leads, and faculty mentors driving Greenovation Club initiatives."
   },
@@ -75,8 +75,51 @@
     "description": "Welcome and orientation session for new club inductees and prospective members.",
     "startTime": 1795080600,
     "endTime": 1795095000,
-    "location": "Main Auditorium, MSIT",
+    "location": "J.C Bose Auditorium, MSIT Campus",
     "image": "/images/events/Orientation.jpeg",
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
+  },
+  {
+    "title": "Holy shit",
+    "location": "MSIT Campus",
+    "image": "/images/events/20261106_OHR_PipiwaiTrail_EN-IN0566152296_UHD_bi_1796728610047_bc35a66b.jpg",
+    "description": "asdasdsfASFSF",
+    "longDescription": "DFSADFSDFASDFS DFASDFASDFA",
+    "startTime": 1796070180,
+    "endTime": 1797283380,
+    "hasForm": true,
+    "formConfig": {
+      "heading": "Holy shit Registration",
+      "notice": "",
+      "oneSubmissionPerIp": false,
+      "blockVpn": true,
+      "formFields": [
+        {
+          "id": "q_1796243109533_607",
+          "label": "Untitled Question",
+          "type": "poll",
+          "required": true,
+          "allowMultiple": true,
+          "maxSelections": 2,
+          "placeholder": "",
+          "image": "",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optionImages": {
+            "1": "/images/forms/5_1796238783887_3fb41114_1796243211641_344d628b.jpg",
+            "2": "/images/forms/Handicrafts_1796243221304_f3da637d.jpeg",
+            "3": "/images/forms/Innovate2_0_1796243227252_a5bef1f2.jpg",
+            "4": "/images/forms/Clean_Air_1796243232597_9b777d4a.jpeg",
+            "5": "/images/forms/Prakriti2_0_1796243240061_9798d2fc.jpeg"
+          }
+        }
+      ]
+    },
+    "id": "e_1796243262870"
   }
 ]

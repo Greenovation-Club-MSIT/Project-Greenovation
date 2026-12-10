@@ -1,11 +1,11 @@
 {
-  "cloudinaryEnabled": true,
+  "cloudinaryEnabled": false,
   "recruitment": {
     "isOpen": false,
-    "badge": "// INTAKE PROTOCOL LOCKED //",
+    "badge": "// INTAKE PROTOCOL LOCKED",
     "heading": "COMING SOON",
     "notice": "Recruitment window is currently closed.",
-    "applyLink": ""
+    "applyLink": "https://asurascans.com/comics"
   },
   "contact": {
     "email": "greeninnovationclubmsit@gmail.com",
@@ -13,6 +13,7 @@
     "location": "Meghnad Saha Institute of Technology\nBehind Urbana Complex Near,\nRuby General Hospital,\nAnandapur Rd, Uchhepota,\nKolkata, West Bengal 700150",
     "linkedin": "https://www.linkedin.com/company/greenovation-club-meghnad-saha-institute-of-technology/",
     "instagram": "https://www.instagram.com/greenovation_msit/",
-    "youtube": "https://www.youtube.com/@GreenovationClubofMSIT"
+    "youtube": "https://www.youtube.com/@GreenovationClubofMSIT",
+    "whatsapp": "https://chat.whatsapp.com/KVp2Tux6jLn2gCncLAYRgE"
   }
 }

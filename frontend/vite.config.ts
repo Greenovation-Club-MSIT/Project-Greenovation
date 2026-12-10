@@ -9,6 +9,17 @@ function galleryAutoLoaderPlugin(): Plugin {
   const resolvedVirtualModuleId = '\0' + virtualModuleId;
 
   function getGalleryImages(): string[] {
+    const jsonPath = path.resolve(__dirname, 'public/data/gallery.json');
+    if (fs.existsSync(jsonPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+        if (Array.isArray(parsed)) {
+          return parsed.map((item) => (typeof item === 'string' ? item : item?.image)).filter(Boolean);
+        }
+      } catch {
+        // Fall back to directory scan if gallery.json is malformed
+      }
+    }
     const galleryDir = path.resolve(__dirname, 'public/images/gallery');
     if (!fs.existsSync(galleryDir)) return [];
     const validExts = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.avif']);
@@ -23,12 +34,14 @@ function galleryAutoLoaderPlugin(): Plugin {
 
   function syncGalleryJson() {
     try {
-      const images = getGalleryImages();
       const dataDir = path.resolve(__dirname, 'public/data');
+      const jsonPath = path.resolve(dataDir, 'gallery.json');
+      // Only bootstrap gallery.json if missing so CMS edits are never overwritten
+      if (fs.existsSync(jsonPath)) return;
+      const images = getGalleryImages();
       if (!fs.existsSync(dataDir)) {
         fs.mkdirSync(dataDir, { recursive: true });
       }
-      const jsonPath = path.resolve(dataDir, 'gallery.json');
       fs.writeFileSync(jsonPath, JSON.stringify(images, null, 2), 'utf-8');
     } catch (e) {
       console.error('[gallery-autoloader] Error syncing gallery.json:', e);

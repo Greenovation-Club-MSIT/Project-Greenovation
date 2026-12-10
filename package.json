@@ -10,6 +10,8 @@
     "start": "npm --prefix frontend run dev",
     "start:backend": "node -e \"const {spawnSync}=require('child_process'),fs=require('fs'),p=process.platform==='win32'?'backend/.venv/Scripts/python.exe':'backend/.venv/bin/python';const py=fs.existsSync(p)?p:'python';process.exit(spawnSync(py,['backend/app.py'],{stdio:'inherit',env:{...process.env,FLASK_ENV:'production'}}).status??1)\"",
     "build": "npm --prefix frontend run build",
+    "deploy:prod": "npm --prefix frontend run build && npx wrangler pages deploy frontend/dist --project-name greenovationclubmsit --branch main",
+    "deploy:test": "npm --prefix frontend run build && npx wrangler pages deploy frontend/dist --project-name testenvironmentgcmsit --branch main",
     "cms": "npm run start:backend"
   },
   "keywords": [

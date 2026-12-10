@@ -4,6 +4,7 @@ import { Twitter, Linkedin, Github, Instagram, Globe, Mail, Facebook, Youtube, U
 import { Member } from '../../types';
 import { SectionHeader } from '../ui/Shared';
 import { CloudImage } from '../ui/CloudImage';
+import { fetchCollectionData } from '../../utils/api';
 
 const socialIconMap: Record<string, React.FC<any>> = {
   linkedin: Linkedin,
@@ -59,7 +60,9 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, hideDetails }) =
               )}
               {member.tenure ? (
                 <p className="text-[8px] sm:text-[10px] font-mono tracking-wider sm:tracking-widest text-white/40 mt-0.5 leading-tight">
-                  {member.tenure}
+                  {typeof member.tenure === 'object'
+                    ? `${member.tenure.startDate?.slice(0, 4) || ''} - ${member.tenure.endDate?.slice(0, 4) || ''}`
+                    : member.tenure}
                 </p>
               ) : (
                 <p className="text-[8px] sm:text-[10px] font-mono tracking-wider sm:tracking-widest text-transparent select-none mt-0.5 leading-tight" aria-hidden="true">
@@ -96,8 +99,7 @@ export const MembersSection: React.FC = () => {
   const [members, setMembers] = useState<Member[]>([]);
 
   useEffect(() => {
-    fetch('/data/members.json')
-      .then(res => res.json())
+    fetchCollectionData<Member[]>('members', '/data/members.json')
       .then(data => setMembers(data))
       .catch(err => console.error('Error fetching members data:', err));
   }, []);

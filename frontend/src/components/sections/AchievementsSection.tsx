@@ -8,6 +8,7 @@ import { Achievement, SubEvent } from '../../types';
 import { SectionHeader, ValoButton } from '../ui/Shared';
 import { CloudImage } from '../ui/CloudImage';
 import { valoAudio } from '../../utils/audio';
+import { fetchCollectionData } from '../../utils/api';
 
 
 
@@ -643,8 +644,7 @@ export const AchievementsSection: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/data/achievements.json')
-      .then(res => res.json())
+    fetchCollectionData<Achievement[]>('achievements', '/data/achievements.json')
       .then(data => setAchievements(data))
       .catch(err => console.error('Error fetching achievements data:', err));
   }, []);

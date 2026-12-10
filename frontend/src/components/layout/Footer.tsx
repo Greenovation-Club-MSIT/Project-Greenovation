@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Leaf, Mail, Instagram, Linkedin, ArrowUp, ArrowUpRight, Youtube } from 'lucide-react';
+import { useSiteConfig } from '../../utils/siteConfig';
 
 export const Footer: React.FC = () => {
+  const { contact } = useSiteConfig();
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -33,10 +35,10 @@ export const Footer: React.FC = () => {
             </div>
             <div className="flex gap-4 mt-auto">
               {[
-                { Icon: Youtube, url: 'https://www.youtube.com/@GreenovationClubofMSIT'},
-                { Icon: Instagram, url: 'https://www.instagram.com/greenovation_msit/'},
-                { Icon: Linkedin, url: 'https://www.linkedin.com/company/greenovation-club-meghnad-saha-institute-of-technology/'}
-              ].map(({ Icon, url }, i) => (
+                { Icon: Youtube, url: contact.youtube },
+                { Icon: Instagram, url: contact.instagram },
+                { Icon: Linkedin, url: contact.linkedin }
+              ].filter(({ url }) => Boolean(url)).map(({ Icon, url }, i) => (
                 <a
                   key={i}
                   href={url}
@@ -80,12 +82,12 @@ export const Footer: React.FC = () => {
                   <div>
                     <p className="text-[10px] font-mono text-white/40 uppercase mb-1">Channel</p>
                     <a 
-                      href="mailto:greeninnovationclubmsit@gmail.com" 
+                      href={`mailto:${contact.email}`} 
                       target="_blank" 
                       rel="noopener noreferrer" 
                       className="font-sans font-medium text-xs sm:text-sm text-white/90 hover:text-valo-green transition-colors break-all"
                     >
-                      greeninnovationclubmsit@gmail.com
+                      {contact.email}
                     </a>
                   </div>
                 </li>
