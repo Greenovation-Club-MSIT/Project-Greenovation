@@ -80,47 +80,60 @@
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
   },
   {
-    "title": "Holy shit",
-    "location": "MSIT Campus",
-    "image": "/images/events/5_1796904397631_55ef39ca.jpg",
-    "description": "asdasdsfASFSF",
-    "longDescription": "DFSADFSDFASDFS DFASDFASDFA",
-    "startTime": 1796070180,
-    "endTime": 1797283380,
+    "title": "Test Poll",
+    "location": "Test Site",
+    "image": "/images/events/6_1796906019519_24042449.jpg",
+    "description": "Testing polls and voting",
+    "longDescription": "Complete testing of voting services",
+    "startTime": 1796819580,
+    "endTime": 1797514380,
     "hasForm": true,
     "formConfig": {
-      "heading": "Holy shit Registration",
-      "notice": "",
+      "heading": "Test Event",
+      "notice": "Choose 2 options",
       "oneSubmissionPerIp": false,
       "blockVpn": true,
       "formFields": [
         {
-          "id": "q_1796243109533_607",
-          "label": "Untitled Question",
+          "id": "full_name",
+          "label": "Full Name",
+          "type": "text",
+          "required": true,
+          "allowMultiple": false,
+          "maxSelections": null,
+          "exactSelections": false,
+          "placeholder": "Participant full name",
+          "image": "",
+          "options": [],
+          "optionImages": {}
+        },
+        {
+          "id": "q_1796906123984_997",
+          "label": "Vote",
           "type": "poll",
           "required": true,
           "allowMultiple": true,
           "maxSelections": 2,
-          "exactSelections": false,
+          "exactSelections": true,
           "placeholder": "",
           "image": "",
           "options": [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5"
+            "Option 1",
+            "Option 2",
+            "Option 3",
+            "Option 4",
+            "Option 5"
           ],
           "optionImages": {
-            "1": "/images/forms/5_1796238783887_3fb41114_1796243211641_344d628b.jpg",
-            "2": "/images/forms/Handicrafts_1796243221304_f3da637d.jpeg",
-            "3": "/images/forms/Innovate2_0_1796243227252_a5bef1f2.jpg",
-            "4": "/images/forms/Clean_Air_1796243232597_9b777d4a.jpeg",
-            "5": "/images/forms/Prakriti2_0_1796243240061_9798d2fc.jpeg"
+            "Option 1": "/images/forms/1_1796906203864_4d8eb432.jpg",
+            "Option 2": "/images/forms/2_1796906206198_3cfec8ac.jpg",
+            "Option 3": "/images/forms/3_1796906208455_3224a06c.jpg",
+            "Option 4": "/images/forms/4_1796906211933_82bdc23c.jpg",
+            "Option 5": "/images/forms/5_1796906215686_ebac23d8.jpg"
           }
         }
       ]
     },
-    "id": "e_1796243262870"
+    "id": "e_1796906232841"
   }
 ]
