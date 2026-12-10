@@ -7,17 +7,15 @@ const BOT_UA_RE =
   /(curl\/|wget\/|python-requests|python-urllib|python\/|aiohttp|httpx|httpie|scrapy|go-http-client|java\/|okhttp|axios\/|node-fetch|undici|postmanruntime|insomnia|headlesschrome|phantomjs|slimerjs|puppeteer|playwright|selenium|webdriver|libwww-perl|nikto|sqlmap|\bbot\b|\bspider\b|\bcrawler\b)/i;
 
 const SUSPICIOUS_PROXY_HEADERS = [
-  "Proxy-Connection",
-  "X-Proxy-ID",
   "X-Anonymizer",
   "X-Tor-Exit",
 ];
 
-const VPN_HOSTING_KEYWORDS = [
+const KNOWN_VPN_PROVIDERS = [
   "mullvad",
   "nordvpn",
   "protonvpn",
-  "proton ag",
+  "proton vpn",
   "surfshark",
   "expressvpn",
   "cyberghost",
@@ -27,29 +25,23 @@ const VPN_HOSTING_KEYWORDS = [
   "tunnelbear",
   "ivacy",
   "hide.me",
+  "ipvanish",
+  "vyprvpn",
+  "purevpn",
+  "airvpn",
+  "perfect privacy",
+  "azirevpn",
+  "ivpn",
   "cloudflare warp",
-  "m247",
-  "datacamp",
-  "choopa",
-  "vultr",
-  "digitalocean",
-  "hetzner",
-  "linode",
-  "akamai connected cloud",
-  "ovh",
-  "contabo",
-  "leaseweb",
-  "packethub",
-  "tzulo",
-  "serverel",
-  "njalla",
-  "scaleway",
-  "amazon data services",
-  "amazon technologies",
-  "google cloud",
-  "oracle cloud",
-  "microsoft azure",
 ];
+
+const BENIGN_PROXYCHECK_TYPES = new Set([
+  "hosting",
+  "business",
+  "education",
+  "wireless",
+  "residential",
+]);
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -219,9 +211,9 @@ async function checkEdgeVpn(request, clientIp) {
   const asOrg = String(request.cf?.asOrganization || "").toLowerCase();
   const asn = String(request.cf?.asn || "");
   if (asOrg) {
-    const kw = VPN_HOSTING_KEYWORDS.find((k) => asOrg.includes(k));
+    const kw = KNOWN_VPN_PROVIDERS.find((k) => asOrg.includes(k));
     if (kw) {
-      return { isVpn: true, reason: `VPN/hosting network detected (${request.cf.asOrganization || asn})` };
+      return { isVpn: true, reason: `VPN provider network detected (${request.cf.asOrganization || asn})` };
     }
   }
 
@@ -229,7 +221,7 @@ async function checkEdgeVpn(request, clientIp) {
     return { isVpn: false, reason: "" };
   }
 
-  const cacheKey = `vpn/${encodeURIComponent(clientIp)}`;
+  const cacheKey = `vpn_v2/${encodeURIComponent(clientIp)}`;
   const cached = await cacheGetJson(cacheKey);
   if (cached && typeof cached.isVpn === "boolean") {
     return cached;
@@ -249,16 +241,18 @@ async function checkEdgeVpn(request, clientIp) {
       const entry = pcData?.[clientIp];
       if (entry && typeof entry === "object") {
         resolved = true;
-        if (String(entry.proxy || "").toLowerCase() === "yes") {
+        const pcType = String(entry.type || "").trim();
+        const pcTypeLower = pcType.toLowerCase();
+        const opName = entry.operator?.name ? ` (${entry.operator.name})` : "";
+        if (String(entry.proxy || "").toLowerCase() === "yes" && (!BENIGN_PROXYCHECK_TYPES.has(pcTypeLower) || Boolean(opName))) {
           isVpn = true;
-          const opName = entry.operator?.name ? ` (${entry.operator.name})` : "";
-          reasons.push(`${entry.type || "VPN/Proxy"} detected${opName}`);
+          reasons.push(`${pcType || "VPN/Proxy"} detected${opName}`);
         } else {
           const text = `${entry.provider || ""} ${entry.organisation || ""}`.toLowerCase();
-          const kw = VPN_HOSTING_KEYWORDS.find((k) => text.includes(k));
+          const kw = KNOWN_VPN_PROVIDERS.find((k) => text.includes(k));
           if (kw) {
             isVpn = true;
-            reasons.push(`VPN/datacenter network (${kw})`);
+            reasons.push(`VPN provider network (${kw})`);
           }
         }
       }
@@ -426,6 +420,24 @@ export async function onRequest(context) {
     if (request.cf?.asOrganization) proxyHeaders.set("X-CF-ASOrg", String(request.cf.asOrganization));
     if (request.cf?.city && !proxyHeaders.has("CF-IPCity")) proxyHeaders.set("CF-IPCity", String(request.cf.city));
     if (request.cf?.country && !proxyHeaders.has("CF-IPCountry")) proxyHeaders.set("CF-IPCountry", String(request.cf.country));
+
+    const realClientIp = getEdgeClientIp(request);
+    const hmacKey = String(env.TURNSTILE_SECRET_KEY || "").trim();
+    if (realClientIp && realClientIp !== "unknown" && hmacKey) {
+      const ts = String(Math.floor(Date.now() / 1000));
+      const enc = new TextEncoder();
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(hmacKey),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const sigBuf = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(`${realClientIp}|${ts}`));
+      proxyHeaders.set("X-Proxy-Client-IP", realClientIp);
+      proxyHeaders.set("X-Proxy-TS", ts);
+      proxyHeaders.set("X-Proxy-Sig", toBase64Url(new Uint8Array(sigBuf)));
+    }
 
     const init = { method: request.method, headers: proxyHeaders };
     if (!["GET", "HEAD"].includes(request.method)) {
