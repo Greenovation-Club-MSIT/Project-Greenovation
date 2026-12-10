@@ -11,7 +11,7 @@ import {
   useFormSession,
 } from '../../utils/submissionAuth';
 import { CloudImage } from './CloudImage';
-import { HumanAuthModal } from './HumanAuthModal';
+import { HumanAuthModal, preloadAuthScript } from './HumanAuthModal';
 import { ValoButton } from './Shared';
 
 interface DynamicFormProps {
@@ -100,7 +100,10 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
 
   useEffect(() => {
     void checkFormSecurityStatus();
-  }, [checkFormSecurityStatus]);
+    if (!disabled) {
+      preloadAuthScript();
+    }
+  }, [checkFormSecurityStatus, disabled]);
 
   const updateAnswer = (key: string, val: string | string[]) => {
     setAnswers((prev) => ({ ...prev, [key]: val }));

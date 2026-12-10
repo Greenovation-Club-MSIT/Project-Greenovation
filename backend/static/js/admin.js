@@ -43,7 +43,7 @@
     const PORTAL_ROLE = window.__PORTAL_ROLE__ || (window.location.pathname.startsWith("/superadmin") ? "super_admin" : "admin");
     const AUTH_API_PREFIX = PORTAL_ROLE === "super_admin" ? "/api/superadmin/auth" : "/api/admin/auth";
 
-    let currentTab = "events";
+    let currentTab = "overview";
     let activeFilter = "all";
     let searchQuery = "";
     let collectionData = {};
@@ -365,10 +365,14 @@
     function syncDeploymentButtonUi() {
       const btn = document.getElementById("superadmin-deploy-toggle");
       const lbl = document.getElementById("deploy-toggle-label");
+      const drawerEnv = document.getElementById("drawer-env-status");
       const isTest = deploymentTarget === "test";
       if (btn && lbl) {
         btn.classList.toggle("off", isTest);
         lbl.textContent = isTest ? "ENV: TEST" : "ENV: PROD";
+      }
+      if (drawerEnv) {
+        drawerEnv.textContent = `ENV: ${isTest ? "TEST" : "PROD"} // ${publishState.pendingChanges ? "UNPUBLISHED EDITS" : "SYNCED"}`;
       }
       syncPublishButtonUi();
     }
@@ -512,6 +516,13 @@
         document.getElementById("stat-achievements").textContent = stats.counts.achievements;
         document.getElementById("stat-magazines").textContent = stats.counts.magazines;
         document.getElementById("stat-gallery").textContent = stats.counts.gallery;
+        if (stats.counts && typeof stats.counts.ongoingEvents === "number") {
+          const ongoingEl = document.getElementById("stat-ongoing");
+          if (ongoingEl) ongoingEl.textContent = stats.counts.ongoingEvents;
+        } else if (Array.isArray(collectionData.events)) {
+          const ongoingEl = document.getElementById("stat-ongoing");
+          if (ongoingEl) ongoingEl.textContent = collectionData.events.filter(ev => computeEventStatus(ev) === "ongoing").length;
+        }
         if (typeof stats.cloudinaryEnabled === "boolean") {
           cloudinaryEnabled = stats.cloudinaryEnabled;
           syncCloudinaryButtonUi();
@@ -548,13 +559,49 @@
       }
     }
 
+    function openNavDrawer() {
+      const drawer = document.getElementById("nav-drawer");
+      const backdrop = document.getElementById("nav-drawer-backdrop");
+      const btn = document.getElementById("btn-hamburger-menu");
+      if (drawer) {
+        drawer.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+      if (backdrop) backdrop.classList.add("open");
+      if (btn) btn.setAttribute("aria-expanded", "true");
+    }
+
+    function closeNavDrawer() {
+      const drawer = document.getElementById("nav-drawer");
+      const backdrop = document.getElementById("nav-drawer-backdrop");
+      const btn = document.getElementById("btn-hamburger-menu");
+      if (drawer) {
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+      if (backdrop) backdrop.classList.remove("open");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleNavDrawer() {
+      const drawer = document.getElementById("nav-drawer");
+      if (drawer && drawer.classList.contains("open")) closeNavDrawer();
+      else openNavDrawer();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeNavDrawer();
+    });
+
     function renderCurrentTabOrSpecial() {
+      if (currentTab === "overview") return renderOverviewView();
       if (currentTab === "settings") return renderSettingsView();
       if (currentTab === "account") return renderAccountView();
       renderCurrentTab();
     }
 
     async function refreshActiveViewFromServer() {
+      if (currentTab === "overview") return await renderOverviewView();
       if (currentTab === "settings") return await renderSettingsView();
       if (currentTab === "account") return await renderAccountView();
       return await loadCollection(currentTab);
@@ -564,13 +611,192 @@
       currentTab = tab;
       activeFilter = "all";
       searchQuery = "";
+      closeNavDrawer();
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
       const btn = document.getElementById(`tab-btn-${tab}`);
       if (btn) btn.classList.add("active");
 
-      if (tab === "settings") renderSettingsView();
+      if (tab === "overview") renderOverviewView();
+      else if (tab === "settings") renderSettingsView();
       else if (tab === "account") renderAccountView();
       else loadCollection(tab);
+    }
+
+    async function renderOverviewView() {
+      const box = document.getElementById("app-content");
+      box.innerHTML = `
+        <div class="section-hud-header">
+          <div><div class="section-hud-num">00 // COMMAND OVERVIEW</div><h2 class="section-hud-title">Operations Briefing</h2></div>
+        </div>
+        <div style="padding:1.5rem; font-family:var(--font-mono); font-size:0.78rem; color:var(--text-muted);">Compiling live telemetry &amp; active operations...</div>
+      `;
+
+      let eventsList = collectionData.events || [];
+      let membersList = collectionData.members || [];
+      let siteCfg = {};
+      let healthInfo = null;
+
+      try {
+        const [evRes, memRes, cfgRes, healthRes] = await Promise.allSettled([
+          apiRequest("/api/events"),
+          apiRequest("/api/members"),
+          apiRequest("/api/site_config"),
+          fetch("/api/health", { cache: "no-store" }).then(r => r.ok ? r.json() : null),
+        ]);
+        if (evRes.status === "fulfilled") {
+          eventsList = Array.isArray(evRes.value) ? evRes.value : (evRes.value?.events || []);
+          collectionData.events = eventsList;
+        }
+        if (memRes.status === "fulfilled") {
+          membersList = Array.isArray(memRes.value) ? memRes.value : (memRes.value?.members || []);
+          collectionData.members = membersList;
+        }
+        if (cfgRes.status === "fulfilled" && cfgRes.value) {
+          siteCfg = cfgRes.value;
+        }
+        if (healthRes.status === "fulfilled") {
+          healthInfo = healthRes.value;
+        }
+      } catch {}
+
+      const ongoingEvents = eventsList.filter(ev => computeEventStatus(ev) === "ongoing");
+      const upcomingEvents = eventsList
+        .filter(ev => computeEventStatus(ev) === "upcoming")
+        .sort((a, b) => Number(a.startTime || 0) - Number(b.startTime || 0));
+      const pastCount = eventsList.filter(ev => computeEventStatus(ev) === "past").length;
+
+      const ongoingStatEl = document.getElementById("stat-ongoing");
+      if (ongoingStatEl) ongoingStatEl.textContent = ongoingEvents.length;
+
+      const rec = siteCfg.recruitment || {};
+      const contact = siteCfg.contact || {};
+      const isTest = deploymentTarget === "test";
+      const liveSiteUrl = isTest ? "https://testenvironmentgcmsit.pages.dev" : "https://greenovationclubmsit.pages.dev";
+      const nowYear = new Date().getFullYear();
+      const activeMembers = membersList.filter(m => {
+        if (!m || m.category === "faculty") return false;
+        const end = m.tenureEnd ? new Date(m.tenureEnd) : null;
+        return !end || end.getFullYear() >= nowYear;
+      });
+      const formEnabledEvents = eventsList.filter(ev => ev.hasForm);
+
+      const renderEventDigestCard = (ev, badgeText, isOngoing) => {
+        const hasSheet = Boolean(ev.formConfig && ev.formConfig.sheetUrl);
+        return `
+          <div class="overview-item ${isOngoing ? "live" : ""}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.65rem; flex-wrap:wrap;">
+              <div>
+                <span class="card-badge" style="margin-bottom:0.3rem;">${escapeHtml(badgeText)}</span>
+                <div style="font-family:var(--font-display); font-size:0.98rem; font-weight:700; color:#fff;">${escapeHtml(ev.title || "Untitled Event")}</div>
+              </div>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="openEventDetailView('${escapeHtml(ev.id)}')">Details</button>
+                <button type="button" class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit</button>
+              </div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">
+              ${escapeHtml(formatEventTiming(ev))} &bull; ${escapeHtml(ev.location || "MSIT Campus")}
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.66rem; color:${ev.hasForm ? "var(--valo-green)" : "var(--text-dim)"};">
+              ${ev.hasForm ? `Registration Form Active (${hasSheet ? "Google Sheets" : "MongoDB"} &bull; ${(ev.formConfig?.formFields || []).length} fields)` : "No registration form attached"}
+            </div>
+          </div>
+        `;
+      };
+
+      const authQ = healthInfo?.authQueue;
+      const keepAlive = healthInfo?.keepAlive;
+
+      box.innerHTML = `
+        <div class="section-hud-header">
+          <div>
+            <div class="section-hud-num">00 // COMMAND OVERVIEW</div>
+            <h2 class="section-hud-title">Operations Briefing</h2>
+          </div>
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+            <button type="button" class="btn-create" onclick="openCreateModal('events')">+ New Event</button>
+            <button type="button" class="btn-ghost" onclick="switchTab('settings')">Site Protocol</button>
+            <a href="${liveSiteUrl}" target="_blank" rel="noopener noreferrer" class="btn-ghost" style="text-decoration:none;">Open ${isTest ? "Test" : "Prod"} Site &rarr;</a>
+          </div>
+        </div>
+
+        <div class="overview-status-row">
+          <div class="overview-stat-tile" style="border-left-color:${isTest ? "var(--valo-red)" : "var(--valo-green)"};">
+            <div class="overview-stat-lbl">Target Deployment</div>
+            <div class="overview-stat-val" style="color:${isTest ? "#ff9ca4" : "var(--valo-green)"};">${isTest ? "TEST ENVIRONMENT" : "PRODUCTION LIVE"}</div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.25rem;">${escapeHtml(liveSiteUrl)}</div>
+          </div>
+          <div class="overview-stat-tile" style="border-left-color:${publishState.pendingChanges ? "#facc15" : "var(--valo-green)"};">
+            <div class="overview-stat-lbl">Publish Pipeline</div>
+            <div class="overview-stat-val" style="color:${publishState.pendingChanges ? "#fde047" : "var(--valo-green)"};">${publishState.running ? "DEPLOYING..." : (publishState.pendingChanges ? "UNPUBLISHED CHANGES" : "SYNCED & CLEAN")}</div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.25rem;">${publishState.lastPublishedAt ? `Last publish: ${escapeHtml(new Date(publishState.lastPublishedAt).toLocaleString())}` : "Ready to publish"}</div>
+          </div>
+          <div class="overview-stat-tile" style="border-left-color:${rec.isOpen ? "var(--valo-green)" : "var(--valo-red)"};">
+            <div class="overview-stat-lbl">Recruitment Window</div>
+            <div class="overview-stat-val" style="color:${rec.isOpen ? "var(--valo-green)" : "#ff9ca4"};">${rec.isOpen ? "OPEN (ACCEPTING)" : "LOCKED / CLOSED"}</div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.25rem;">${rec.isOpen ? `${(rec.formFields || []).length} form field(s) configured` : escapeHtml(rec.heading || "Locked notice active")}</div>
+          </div>
+          <div class="overview-stat-tile">
+            <div class="overview-stat-lbl">Backend Health &amp; Queue</div>
+            <div class="overview-stat-val">${healthInfo ? escapeHtml((healthInfo.status || "ok").toUpperCase()) : "ACTIVE"} &bull; DB ${escapeHtml((healthInfo?.database || "connected").toUpperCase())}</div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.25rem;">${authQ ? `Auth Queue: ${authQ.active}/${authQ.maxConcurrency} active (${authQ.queued} waiting)` : "CMS Ready"}${keepAlive?.enabled ? " &bull; KeepAlive ON" : ""}</div>
+          </div>
+        </div>
+
+        <div class="overview-grid">
+          <section class="overview-panel">
+            <div class="overview-panel-head">
+              <div>
+                <div class="overview-kicker">LIVE NOW // ACTIVE OPS</div>
+                <div class="overview-title">Currently Ongoing Events (${ongoingEvents.length})</div>
+              </div>
+              <button type="button" class="btn-sm btn-edit" onclick="switchTab('events')">View All (${eventsList.length})</button>
+            </div>
+            ${ongoingEvents.length
+              ? ongoingEvents.map(ev => renderEventDigestCard(ev, "ONGOING NOW", true)).join("")
+              : `<div class="overview-item"><div style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-muted);">No events are running at this exact moment.</div></div>`
+            }
+          </section>
+
+          <section class="overview-panel">
+            <div class="overview-panel-head">
+              <div>
+                <div class="overview-kicker">UP NEXT // SCHEDULED</div>
+                <div class="overview-title">Upcoming Events (${upcomingEvents.length})</div>
+              </div>
+              <span style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-dim);">Past: ${pastCount}</span>
+            </div>
+            ${upcomingEvents.length
+              ? upcomingEvents.slice(0, 4).map(ev => renderEventDigestCard(ev, "UPCOMING", false)).join("")
+              : `<div class="overview-item"><div style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-muted);">No upcoming events scheduled yet.</div></div>`
+            }
+          </section>
+
+          <section class="overview-panel">
+            <div class="overview-panel-head">
+              <div>
+                <div class="overview-kicker">ROSTER &amp; FORMS // SUMMARY</div>
+                <div class="overview-title">Active Personnel &amp; Intake Gist</div>
+              </div>
+              <button type="button" class="btn-sm btn-edit" onclick="switchTab('members')">Personnel (${membersList.length})</button>
+            </div>
+            <div class="overview-item">
+              <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">
+                Active / Current Tenure Members: <strong style="color:#fff;">${activeMembers.length}</strong> &bull; Total Roster: <strong style="color:#fff;">${membersList.length}</strong><br/>
+                Events with Registration Forms: <strong style="color:var(--valo-green);">${formEnabledEvents.length}</strong>
+              </div>
+            </div>
+            <div class="overview-item">
+              <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted); line-height:1.55;">
+                <strong style="color:#fff;">Primary Contact:</strong> ${escapeHtml(contact.email || "Not set")}<br/>
+                <strong style="color:#fff;">HQ Location:</strong> ${escapeHtml(contact.location || "MSIT Campus")}<br/>
+                <strong style="color:#fff;">Active Operator:</strong> ${escapeHtml(currentUser?.email || "")} (${currentUser?.role === "super_admin" ? "SUPER ADMIN" : "ADMIN"})
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+      syncBusyUi();
     }
 
     function renderCurrentTab() {
@@ -837,7 +1063,7 @@
   var answers = data.answers || {};
   var keys = (data.headers && data.headers.length) ? data.headers : Object.keys(answers);
   if (sheet.getLastRow() === 0 || sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0].every(function(c) { return !String(c || "").trim(); })) {
-    var headerRow = ["Submitted At", "IP Address", "Location", "Browser", "Source"].concat(keys);
+    var headerRow = ["Submitted At", "IP Address", "Country", "Location", "Browser", "Source"].concat(keys);
     sheet.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
     try {
       var headerRange = sheet.getRange(1, 1, 1, headerRow.length);
@@ -855,6 +1081,7 @@
   var row = headers.map(function(h) {
     if (h === "Submitted At") return data.submittedAt || new Date().toISOString();
     if (h === "IP Address") return data.ip || "";
+    if (h === "Country") return data.country || "";
     if (h === "Location") return data.location || "";
     if (h === "Browser") return data.browser || "";
     if (h === "Source") return data.source || "";
@@ -1165,7 +1392,7 @@
               <button type="button" class="btn-sm btn-delete" onclick="deleteEventSubmission('${escapeHtml(eventId)}', '${escapeHtml(s.id)}', '${targetBoxId}')">Delete</button>
             </div>
             <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-bottom:0.45rem; word-break:break-all;">
-              Location: ${escapeHtml(s.location || 'Unknown')} &bull; Browser: ${escapeHtml(s.browser || 'Unknown')}<br/>
+              Country: ${escapeHtml(s.country || 'Unknown')} &bull; Location: ${escapeHtml(s.location || 'Unknown')} &bull; Browser: ${escapeHtml(s.browser || 'Unknown')}<br/>
               Source: ${escapeHtml(s.source || 'direct')}
             </div>
             <div style="font-size:0.82rem; display:grid; gap:0.25rem;">
@@ -1182,7 +1409,7 @@
               <button type="button" class="btn-sm btn-delete" onclick="deleteEventSubmission('${escapeHtml(eventId)}', '${escapeHtml(l.id)}', '${targetBoxId}')">Delete</button>
             </div>
             <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.3rem; word-break:break-all;">
-              Location: ${escapeHtml(l.location || 'Unknown')} &bull; Browser: ${escapeHtml(l.browser || 'Unknown')}<br/>
+              Country: ${escapeHtml(l.country || 'Unknown')} &bull; Location: ${escapeHtml(l.location || 'Unknown')} &bull; Browser: ${escapeHtml(l.browser || 'Unknown')}<br/>
               Source: ${escapeHtml(l.source || 'direct')} (Answers stored directly in Google Sheets)
             </div>
           </div>
@@ -1871,7 +2098,7 @@
     async function initApp() {
       updateUserChrome();
       await fetchStats();
-      loadCollection("events");
+      switchTab("overview");
     }
 
     function configurePortalChrome() {

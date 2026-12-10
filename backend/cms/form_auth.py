@@ -70,7 +70,7 @@ def verify_turnstile_token(ts_token: str, client_ip: str) -> tuple[bool, str]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=5) as resp:
             result = json.loads(resp.read().decode("utf-8"))
     except Exception as err:
         return False, f"Authentication verification request failed: {err}"
