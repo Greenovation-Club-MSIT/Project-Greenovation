@@ -382,7 +382,7 @@ async function markEdgeIpSubmitted(scope, clientIp) {
   await cachePutJson(`iplock/${encodeURIComponent(scope)}/${encodeURIComponent(clientIp)}`, { submitted: true }, 30 * 86400);
 }
 
-async function validateEdgeSessionToken(request, env, url, rawToken, ipUaHash) {
+async function validateEdgeSessionToken(request, env, url, rawToken, uaHash) {
   if (!rawToken) return { valid: false, reason: "Authentication required before filling or submitting." };
   const secret = getSigningSecret(env, url);
   const payload = await verifySignedPayload(rawToken, secret);
@@ -392,8 +392,9 @@ async function validateEdgeSessionToken(request, env, url, rawToken, ipUaHash) {
   if (Date.now() > Number(payload.exp || 0)) {
     return { valid: false, reason: "Your 30-minute verification session has expired. Please re-authenticate." };
   }
-  if (payload.ipUa !== ipUaHash) {
-    return { valid: false, reason: "Session binding mismatch. Please verify again." };
+  const boundUa = payload.ua || payload.ipUa;
+  if (boundUa && boundUa !== uaHash) {
+    return { valid: false, reason: "Session browser mismatch. Please verify again." };
   }
   const revoked = await cacheGetJson(`revoked/${encodeURIComponent(payload.jti)}`);
   if (revoked?.terminated) {
@@ -456,7 +457,7 @@ export async function onRequest(context) {
   // Standalone Cloudflare Pages Edge Security & Auth Pipeline
   const clientIp = getEdgeClientIp(request);
   const userAgent = request.headers.get("User-Agent") || "";
-  const ipUaHash = await sha256Hex(`${clientIp}|${userAgent}`);
+  const uaHash = await sha256Hex(userAgent);
   const secret = getSigningSecret(env, url);
 
   if (url.pathname === "/api/health" && request.method === "GET") {
@@ -478,7 +479,7 @@ export async function onRequest(context) {
   if (url.pathname === "/api/form-auth/status" && request.method === "GET") {
     const scope = (url.searchParams.get("scope") || "").trim();
     const rawToken = (request.headers.get("X-Submission-Token") || "").trim();
-    const sess = await validateEdgeSessionToken(request, env, url, rawToken, ipUaHash);
+    const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
 
     let scopeState = null;
     if (scope) {
@@ -547,13 +548,16 @@ export async function onRequest(context) {
     }
 
     const cid = randomHex(16);
+    const powPrefix = randomHex(8);
     const now = Date.now();
     const challengeToken = await signPayload(
       {
         typ: "form_challenge",
         cid,
         scope,
-        ipUa: ipUaHash,
+        ua: uaHash,
+        powPrefix,
+        powDifficulty: 3,
         iat: now,
         exp: now + FORM_CHALLENGE_TTL_SEC * 1000,
       },
@@ -564,6 +568,7 @@ export async function onRequest(context) {
       challengeId: challengeToken,
       mode: "turnstile",
       siteKey: String(env.TURNSTILE_SITE_KEY || env.VITE_TURNSTILE_SITE_KEY || "").trim(),
+      pow: { prefix: powPrefix, difficulty: 3 },
       expiresInSeconds: FORM_CHALLENGE_TTL_SEC,
     });
   }
@@ -629,8 +634,9 @@ export async function onRequest(context) {
     if (Date.now() > Number(ch.exp || 0)) {
       return jsonRes(400, { error: "Verification challenge expired. Please retry.", code: "CHALLENGE_EXPIRED", status: 400 });
     }
-    if (ch.ipUa !== ipUaHash) {
-      return jsonRes(403, { error: "Challenge origin mismatch. Please refresh verification.", code: "BOT_DETECTED", status: 403 });
+    const chBoundUa = ch.ua || ch.ipUa;
+    if (chBoundUa && chBoundUa !== uaHash) {
+      return jsonRes(403, { error: "Challenge browser mismatch. Please refresh verification.", code: "BOT_DETECTED", status: 403 });
     }
 
     const chStateKey = `challenge/${ch.cid}`;
@@ -641,37 +647,47 @@ export async function onRequest(context) {
 
     const turnstileSecret = String(env.TURNSTILE_SECRET_KEY || "").trim();
     const turnstileToken = String(body.turnstileToken || "").trim();
-    if (!turnstileSecret) {
-      return jsonRes(500, { error: "Authentication secret key is not configured on Cloudflare Pages.", status: 500 });
-    }
-    if (!turnstileToken) {
+    const powNonce = String(body.powNonce || "").trim();
+    if (turnstileToken) {
+      if (!turnstileSecret) {
+        return jsonRes(500, { error: "Authentication secret key is not configured on Cloudflare Pages.", status: 500 });
+      }
+      const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
+      if (isPublicEdgeIp(clientIp)) {
+        verifyBody.set("remoteip", clientIp);
+      }
+
+      let tsData = null;
+      try {
+        const tsRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: verifyBody.toString(),
+        });
+        tsData = await tsRes.json();
+      } catch {
+        return jsonRes(502, { error: "Unable to reach authentication verification service.", code: "TURNSTILE_FAILED", status: 502 });
+      }
+
+      if (!tsData?.success) {
+        const errCodes = Array.isArray(tsData?.["error-codes"]) ? tsData["error-codes"].join(", ") : "invalid-input-response";
+        return jsonRes(403, {
+          error: `Authentication check failed (${errCodes}). Please try again.`,
+          code: "TURNSTILE_FAILED",
+          status: 403,
+        });
+      }
+    } else if (powNonce && ch.powPrefix) {
+      const diff = Math.max(2, Number(ch.powDifficulty || 3));
+      const hex = await sha256Hex(`${ch.powPrefix}:${powNonce}`);
+      if (!hex.startsWith("0".repeat(diff))) {
+        return jsonRes(403, { error: "Device verification check failed. Please retry.", code: "POW_FAILED", status: 403 });
+      }
+      if (Number(body.solveMs || 0) < 350) {
+        return jsonRes(403, { error: "Verification completed too rapidly. Please retry.", code: "BOT_DETECTED", status: 403 });
+      }
+    } else {
       return jsonRes(400, { error: "Please complete authentication verification.", code: "TURNSTILE_FAILED", status: 400 });
-    }
-
-    const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
-    if (isPublicEdgeIp(clientIp)) {
-      verifyBody.set("remoteip", clientIp);
-    }
-
-    let tsData = null;
-    try {
-      const tsRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: verifyBody.toString(),
-      });
-      tsData = await tsRes.json();
-    } catch {
-      return jsonRes(502, { error: "Unable to reach authentication verification service.", code: "TURNSTILE_FAILED", status: 502 });
-    }
-
-    if (!tsData?.success) {
-      const errCodes = Array.isArray(tsData?.["error-codes"]) ? tsData["error-codes"].join(", ") : "invalid-input-response";
-      return jsonRes(403, {
-        error: `Authentication check failed (${errCodes}). Please try again.`,
-        code: "TURNSTILE_FAILED",
-        status: 403,
-      });
     }
 
     await cachePutJson(chStateKey, { used: true }, FORM_CHALLENGE_TTL_SEC);
@@ -683,7 +699,7 @@ export async function onRequest(context) {
       {
         typ: "form_session",
         jti,
-        ipUa: ipUaHash,
+        ua: uaHash,
         iat: now,
         exp: expiresAt,
       },
@@ -738,7 +754,7 @@ export async function onRequest(context) {
       }
 
       const rawToken = (request.headers.get("X-Submission-Token") || body.sessionToken || "").trim();
-      const sess = await validateEdgeSessionToken(request, env, url, rawToken, ipUaHash);
+      const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
       if (!sess.valid) {
         return jsonRes(401, { error: sess.reason, code: "AUTH_REQUIRED", status: 401 });
       }

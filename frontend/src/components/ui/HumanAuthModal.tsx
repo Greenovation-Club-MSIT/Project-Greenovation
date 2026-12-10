@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
 import { Check, Loader2, RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
-import { setFormSession, smartApiFetch } from '../../utils/submissionAuth';
+import { setFormSession, smartApiFetch, solvePowChallenge } from '../../utils/submissionAuth';
 
 declare global {
   interface Window {
@@ -14,6 +13,7 @@ declare global {
           theme?: 'light' | 'dark' | 'auto';
           size?: 'normal' | 'compact' | 'flexible';
           appearance?: 'always' | 'execute' | 'interaction-only';
+          'refresh-expired'?: 'auto' | 'manual' | 'never';
           callback?: (token: string) => void;
           'before-interactive-callback'?: () => void;
           'after-interactive-callback'?: () => void;
@@ -33,6 +33,7 @@ interface ChallengeData {
   challengeId: string;
   mode?: string;
   siteKey?: string;
+  pow?: { prefix: string; difficulty: number };
   expiresInSeconds: number;
 }
 
@@ -115,19 +116,28 @@ function loadAuthScript(): Promise<void> {
 
       timeoutId = window.setTimeout(() => {
         target.remove();
-        finish(false, new Error('Authentication script timed out. Please retry.'));
-      }, 12000);
+        finish(false, new Error('Authentication script timed out.'));
+      }, 5500);
     };
 
     if (existing) {
-      window.setTimeout(() => {
+      const checkTimer = window.setTimeout(() => {
         if (!settled && !window.turnstile) {
           attachScript(true);
         }
-      }, 1500);
+      }, 900);
       pollId = window.setInterval(() => {
-        if (window.turnstile) finish(true);
-      }, 80);
+        if (window.turnstile) {
+          window.clearTimeout(checkTimer);
+          finish(true);
+        }
+      }, 60);
+      timeoutId = window.setTimeout(() => {
+        window.clearTimeout(checkTimer);
+        if (!settled && !window.turnstile) {
+          finish(false, new Error('Authentication script timed out.'));
+        }
+      }, 5500);
       return;
     }
 
@@ -190,7 +200,12 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
   }, []);
 
   const verifyWithServer = useCallback(
-    async (turnstileToken: string, challengeId: string, usedBase: string) => {
+    async (
+      turnstileToken: string,
+      challengeId: string,
+      usedBase: string,
+      powData?: { powNonce: string; solveMs: number }
+    ) => {
       clearTimers();
       setStalled(false);
       setStatus('verifying');
@@ -212,6 +227,8 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
             body: JSON.stringify({
               challengeId,
               turnstileToken,
+              powNonce: powData?.powNonce || '',
+              solveMs: powData?.solveMs || 0,
               honeypot: honeypotRef.current,
               telemetry,
               scope,
@@ -245,6 +262,39 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
     [clearTimers, scope]
   );
 
+  const runFallbackPowAuth = useCallback(
+    async (challengeData: ChallengeData, usedBase: string, signal?: AbortSignal) => {
+      const powCfg = challengeData.pow;
+      if (!powCfg?.prefix) {
+        setStatus('error');
+        setError('Unable to reach Cloudflare verification on this device. Please retry.');
+        return;
+      }
+      setStatus('verifying');
+      setError('');
+      setStalled(false);
+      try {
+        const startMs = performance.now();
+        const powNonce = await solvePowChallenge(powCfg.prefix, Math.min(4, powCfg.difficulty || 3), signal);
+        const elapsedMs = performance.now() - startMs;
+        if (elapsedMs < 400) {
+          await new Promise((r) => window.setTimeout(r, 400 - elapsedMs));
+        }
+        if (signal?.aborted) return;
+        await verifyWithServer('', challengeData.challengeId, usedBase, {
+          powNonce,
+          solveMs: Math.round(performance.now() - startMs),
+        });
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setStatus('error');
+          setError(err?.message || 'Device verification failed. Please retry.');
+        }
+      }
+    },
+    [verifyWithServer]
+  );
+
   const initAuth = useCallback(async () => {
     clearTimers();
     abortRef.current?.abort();
@@ -260,18 +310,15 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
     const timeoutId = window.setTimeout(() => {
       timedOut = true;
       ctrl.abort();
-    }, 12000);
+    }, 9000);
 
     try {
-      const [challengeOutcome] = await Promise.all([
-        smartApiFetch('/api/form-auth/challenge', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope }),
-          signal: ctrl.signal,
-        }),
-        loadAuthScript(),
-      ]);
+      const challengeOutcome = await smartApiFetch('/api/form-auth/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope }),
+        signal: ctrl.signal,
+      });
       window.clearTimeout(timeoutId);
 
       const { res, apiBase: resolvedBase } = challengeOutcome;
@@ -284,9 +331,24 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
 
       const siteKey = (data.siteKey || import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
       if (!siteKey) {
+        if (data.pow?.prefix) {
+          await runFallbackPowAuth(data, resolvedBase, ctrl.signal);
+          return;
+        }
         setStatus('error');
         setError('Authentication site key is not configured.');
         return;
+      }
+
+      try {
+        await loadAuthScript();
+      } catch {
+        // Mobile blockers / ITP / slow 4G prevented Turnstile script load -> seamless PoW device fallback
+        if (!ctrl.signal.aborted && data.pow?.prefix) {
+          await runFallbackPowAuth(data, resolvedBase, ctrl.signal);
+          return;
+        }
+        throw new Error('Unable to load authentication service.');
       }
 
       // Wait one animation frame so container layout is measured cleanly without unnecessary delay
@@ -301,27 +363,44 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
       if (ctrl.signal.aborted || !containerRef.current || !window.turnstile) return;
 
       const viewportW = window.innerWidth || document.documentElement.clientWidth || 390;
-      const useCompact = viewportW < 345;
+      const useCompact = viewportW < 420;
       setWidgetCompact(useCompact);
 
       containerRef.current.innerHTML = '';
       setStatus('ready');
 
+      let fallbackTriggered = false;
+      const triggerFallbackOnce = () => {
+        if (fallbackTriggered || ctrl.signal.aborted || !data.pow?.prefix) return false;
+        fallbackTriggered = true;
+        clearTimers();
+        removeWidget();
+        void runFallbackPowAuth(data, resolvedBase, ctrl.signal);
+        return true;
+      };
+
       stallTimerRef.current = window.setTimeout(() => {
         if (!ctrl.signal.aborted) {
-          setStalled(true);
+          if (!triggerFallbackOnce()) {
+            setStalled(true);
+          }
         }
-      }, 12000);
+      }, 6000);
 
+      let interactiveLoops = 0;
       const wid = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         theme: 'dark',
         size: useCompact ? 'compact' : 'normal',
         appearance: 'always',
+        'refresh-expired': 'manual',
         callback: (tsToken: string) => {
+          fallbackTriggered = true;
           void verifyWithServer(tsToken, data.challengeId, resolvedBase);
         },
         'before-interactive-callback': () => {
+          interactiveLoops += 1;
+          if (interactiveLoops >= 2 && triggerFallbackOnce()) return;
           clearTimers();
           setStalled(false);
           setStatus('interactive');
@@ -331,11 +410,14 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
           clearTimers();
           stallTimerRef.current = window.setTimeout(() => {
             if (!ctrl.signal.aborted) {
-              setStalled(true);
+              if (!triggerFallbackOnce()) {
+                setStalled(true);
+              }
             }
-          }, 12000);
+          }, 5500);
         },
         'unsupported-callback': () => {
+          if (triggerFallbackOnce()) return;
           clearTimers();
           setStalled(false);
           setStatus('error');
@@ -344,18 +426,21 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
           );
         },
         'error-callback': (code?: string) => {
+          if (triggerFallbackOnce()) return;
           clearTimers();
           setStalled(false);
           setStatus('error');
           setError(`Authentication error${code ? ` (${code})` : ''}. Please retry.`);
         },
         'expired-callback': () => {
+          if (triggerFallbackOnce()) return;
           clearTimers();
           setStalled(false);
           setStatus('error');
           setError('Authentication expired. Please verify again.');
         },
         'timeout-callback': () => {
+          if (triggerFallbackOnce()) return;
           clearTimers();
           setStalled(false);
           setStatus('error');
@@ -374,7 +459,7 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
         setError(err?.message || 'Unable to load authentication.');
       }
     }
-  }, [clearTimers, removeWidget, scope, verifyWithServer]);
+  }, [clearTimers, removeWidget, runFallbackPowAuth, scope, verifyWithServer]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -392,14 +477,8 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
     };
   }, [clearTimers, initAuth, isOpen, removeWidget]);
 
-  const modalContent = (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+  const modalContent = isOpen ? (
+        <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center p-2.5 sm:p-4 bg-black/90"
           onClick={onClose}
         >
@@ -527,10 +606,8 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
               <span>Auto-Terminates On Exit</span>
             </div>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+        </div>
+  ) : null;
 
   if (typeof document === 'undefined') return modalContent;
   return createPortal(modalContent, document.body);
