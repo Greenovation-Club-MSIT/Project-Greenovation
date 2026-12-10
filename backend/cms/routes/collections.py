@@ -22,7 +22,13 @@ from ..db import (
     track_repo_file_change,
     write_data_file,
 )
-from ..deploy import get_cloudinary_enabled, get_deployment_target, set_pending_changes, start_publish_job
+from ..deploy import (
+    get_cloudinary_enabled,
+    get_deployment_target,
+    read_collection_for_request,
+    set_pending_changes,
+    start_publish_job,
+)
 from ..form_auth import (
     get_submission_token_from_request,
     has_ip_submitted,
@@ -583,7 +589,7 @@ def submit_recruitment_form():
         resp.headers["Retry-After"] = str(retry_after)
         return resp
 
-    cfg = read_data_file("site_config.json") or {}
+    cfg = read_collection_for_request("site_config") or {}
     rec = cfg.get("recruitment") or {}
     if not rec.get("isOpen"):
         return error_response(403, "Recruitment window is currently closed.")
@@ -610,7 +616,7 @@ def submit_event_form(event_id: str):
         resp.headers["Retry-After"] = str(retry_after)
         return resp
 
-    events = read_data_file("events.json") or []
+    events = read_collection_for_request("events", expected_id=event_id) or []
     ev_list = events if isinstance(events, list) else (events.get("events") or [])
     ev = next((e for e in ev_list if isinstance(e, dict) and e.get("id") == event_id), None)
     if not ev:

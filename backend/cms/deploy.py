@@ -12,6 +12,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from flask import has_request_context, request
+
 from .config import (
     DEPLOYMENT_TARGETS,
     FRONTEND_DATA_DIR,
@@ -146,6 +148,76 @@ def fetch_live_json(url: str, fallback_host: str = "greenovationclubmsit.pages.d
             last_err = err
 
     raise last_err or RuntimeError("Failed to fetch live JSON")
+
+
+_live_cache_lock = threading.Lock()
+_live_collection_cache: dict[tuple[str, str], tuple[float, object]] = {}
+_LIVE_CACHE_TTL_SEC = 15.0
+
+
+def _detect_target_from_request() -> str | None:
+    if not has_request_context():
+        return None
+    for hdr_name in ("Origin", "Referer"):
+        raw = str(request.headers.get(hdr_name) or "").strip()
+        if not raw:
+            continue
+        host = (urllib.parse.urlparse(raw).hostname or "").lower()
+        if not host:
+            continue
+        for target_name, info in DEPLOYMENT_TARGETS.items():
+            target_host = (urllib.parse.urlparse(info["url"]).hostname or "").lower()
+            if host == target_host or host.endswith(f".{target_host}"):
+                return target_name
+    return None
+
+
+def _contains_event_id(data: object, expected_id: str) -> bool:
+    ev_list = data if isinstance(data, list) else ((data or {}).get("events") if isinstance(data, dict) else [])
+    return any(isinstance(e, dict) and e.get("id") == expected_id for e in (ev_list or []))
+
+
+def _fetch_target_collection_cached(target: str, col_name: str, force_refresh: bool = False):
+    file_name = VALID_COLLECTIONS[col_name]
+    cache_key = (target, col_name)
+    now = time.monotonic()
+    if not force_refresh:
+        with _live_cache_lock:
+            cached = _live_collection_cache.get(cache_key)
+            if cached and (now - cached[0]) < _LIVE_CACHE_TTL_SEC:
+                return cached[1]
+    base_url = DEPLOYMENT_TARGETS[target]["url"]
+    data = fetch_live_json(f"{base_url}/data/{file_name}?_t={int(time.time())}", timeout=6)
+    with _live_cache_lock:
+        _live_collection_cache[cache_key] = (now, data)
+    return data
+
+
+def read_collection_for_request(col_name: str, expected_id: str | None = None):
+    file_name = VALID_COLLECTIONS[col_name]
+    local_data = read_data_file(file_name)
+    req_target = _detect_target_from_request()
+
+    if req_target:
+        try:
+            data = _fetch_target_collection_cached(req_target, col_name)
+            if expected_id and col_name == "events" and not _contains_event_id(data, expected_id):
+                data = _fetch_target_collection_cached(req_target, col_name, force_refresh=True)
+            if data is not None:
+                return data
+        except Exception:
+            pass
+
+    if expected_id and col_name == "events" and not _contains_event_id(local_data, expected_id):
+        for candidate_target in ("test", "prod"):
+            try:
+                data = _fetch_target_collection_cached(candidate_target, col_name, force_refresh=True)
+                if _contains_event_id(data, expected_id):
+                    return data
+            except Exception:
+                pass
+
+    return local_data
 
 
 def sync_from_live_target(target: str, triggered_by: str) -> dict:

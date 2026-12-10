@@ -4,6 +4,7 @@ from flask import Blueprint, request
 
 from ..config import DEPLOYMENT_TARGETS, FRONTEND_UPLOADS_DIR, START_TIME, VALID_COLLECTIONS
 from ..db import mongo_client, read_data_file
+from ..auth_queue import get_auth_queue_status
 from ..deploy import (
     get_cloudinary_enabled,
     get_deploy_state_snapshot,
@@ -82,6 +83,7 @@ def api_health():
             "timestamp": utc_now().isoformat(),
             "collections": list(VALID_COLLECTIONS.keys()),
             "keepAlive": get_keep_alive_status(),
+            "authQueue": get_auth_queue_status(),
         },
     )
 
