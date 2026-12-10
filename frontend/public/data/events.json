@@ -78,48 +78,5 @@
     "location": "J.C Bose Auditorium, MSIT Campus",
     "image": "/images/events/Orientation.jpeg",
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
-  },
-  {
-    "title": "Holy shit",
-    "location": "MSIT Campus",
-    "image": "/images/events/20261106_OHR_PipiwaiTrail_EN-IN0566152296_UHD_bi_1796728610047_bc35a66b.jpg",
-    "description": "asdasdsfASFSF",
-    "longDescription": "DFSADFSDFASDFS DFASDFASDFA",
-    "startTime": 1796070180,
-    "endTime": 1797283380,
-    "hasForm": true,
-    "formConfig": {
-      "heading": "Holy shit Registration",
-      "notice": "",
-      "oneSubmissionPerIp": false,
-      "blockVpn": true,
-      "formFields": [
-        {
-          "id": "q_1796243109533_607",
-          "label": "Untitled Question",
-          "type": "poll",
-          "required": true,
-          "allowMultiple": true,
-          "maxSelections": 2,
-          "placeholder": "",
-          "image": "",
-          "options": [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5"
-          ],
-          "optionImages": {
-            "1": "/images/forms/5_1796238783887_3fb41114_1796243211641_344d628b.jpg",
-            "2": "/images/forms/Handicrafts_1796243221304_f3da637d.jpeg",
-            "3": "/images/forms/Innovate2_0_1796243227252_a5bef1f2.jpg",
-            "4": "/images/forms/Clean_Air_1796243232597_9b777d4a.jpeg",
-            "5": "/images/forms/Prakriti2_0_1796243240061_9798d2fc.jpeg"
-          }
-        }
-      ]
-    },
-    "id": "e_1796243262870"
   }
 ]
