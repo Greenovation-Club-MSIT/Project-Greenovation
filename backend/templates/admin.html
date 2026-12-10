@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Greenovation Club | Tactical Command Center</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+</head>
+<body>
+  <!-- Gatekeeper Auth Screen -->
+  <div id="gatekeeper">
+    <div class="lock-box">
+      <div class="auth-header">
+        <span class="badge-tactical">
+          <span class="pulse-dot"></span>
+          <span id="portal-gatekeeper-badge">CLEARANCE GATEKEEPER // RBAC</span>
+        </span>
+        <h1 class="lock-title" id="portal-lock-title">Green<span>ovation</span> CMS</h1>
+        <p class="lock-sub" id="portal-lock-sub">Authorized personnel authentication powered by MongoDB &amp; scrypt security.</p>
+      </div>
+
+      <div class="auth-mode-tabs">
+        <button type="button" class="auth-mode-btn active" id="mode-btn-login" onclick="setAuthMode('login')">Sign In</button>
+        <button type="button" class="auth-mode-btn" id="mode-btn-register" onclick="setAuthMode('register')">Register</button>
+        <button type="button" class="auth-mode-btn" id="mode-btn-forgot" onclick="setAuthMode('forgot')">Forgot PW</button>
+      </div>
+
+      <!-- 1. SIGN IN FORM -->
+      <form id="form-login" onsubmit="handleLogin(event)">
+        <div class="auth-field">
+          <label class="auth-label" for="login-role">Admin Clearance Role</label>
+          <select id="login-role" class="auth-input" required>
+            <option value="admin">Admin</option>
+            <option value="super_admin">Super Admin</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="login-email">Username (Email)</label>
+          <input id="login-email" type="email" class="auth-input" placeholder="admin@greenovation.msit" autocomplete="username" required />
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="login-password">Password</label>
+          <div class="pw-wrap">
+            <input id="login-password" type="password" class="auth-input" placeholder="Enter password" autocomplete="current-password" required />
+            <button type="button" class="pw-toggle" onclick="togglePw('login-password', this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-action" id="btn-login">Authenticate Terminal</button>
+        <div class="auth-links">
+          <button type="button" class="auth-link" onclick="setAuthMode('register')">+ Register Account</button>
+          <button type="button" class="auth-link" onclick="setAuthMode('forgot')">Forgot Password?</button>
+        </div>
+        <div style="margin-top:0.85rem; text-align:center;">
+          <a id="portal-switch-link" href="/superadmin/" style="font-family:var(--font-mono); font-size:0.7rem; color:var(--valo-green); text-decoration:none; letter-spacing:0.08em;">Switch to Super Admin Portal (/superadmin/) &rarr;</a>
+        </div>
+      </form>
+
+      <!-- 2. REGISTER FORM -->
+      <form id="form-register" style="display:none;" onsubmit="handleRegister(event)">
+        <div class="auth-field">
+          <label class="auth-label" for="reg-role">
+            <span>New Account Role</span>
+            <span style="color:var(--text-dim); font-size:0.6rem;">Admin -> Admin | Super -> Both</span>
+          </label>
+          <select id="reg-role" class="auth-input" required>
+            <option value="admin">Admin</option>
+            <option value="super_admin">Super Admin (Requires Super Admin Hash)</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-email">Username (Email)</label>
+          <input id="reg-email" type="email" class="auth-input" placeholder="name@example.com" autocomplete="email" required />
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-password">Strong Password</label>
+          <div class="pw-wrap">
+            <input id="reg-password" type="password" class="auth-input" placeholder="Min 8 chars, mixed case, num, symbol" oninput="updatePwStrength(this.value); checkRegMatch();" required />
+            <button type="button" class="pw-toggle" onclick="togglePw('reg-password', this)">Show</button>
+          </div>
+          <div class="pw-rules">
+            <span id="rule-len" class="pw-rule">• 8+ chars</span>
+            <span id="rule-case" class="pw-rule">• Upper &amp; lower</span>
+            <span id="rule-num" class="pw-rule">• Number (0-9)</span>
+            <span id="rule-sym" class="pw-rule">• Special (!@#...)</span>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-confirm-password">
+            <span>Confirm Password</span>
+            <span id="reg-match-status" style="font-size:0.62rem;"></span>
+          </label>
+          <div class="pw-wrap">
+            <input id="reg-confirm-password" type="password" class="auth-input" placeholder="Re-enter password" oninput="checkRegMatch()" required />
+            <button type="button" class="pw-toggle" onclick="togglePw('reg-confirm-password', this)">Show</button>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label class="auth-label" for="reg-hash">Sponsoring Admin / Super Admin Hash *</label>
+          <input id="reg-hash" type="text" class="auth-input" placeholder="GC-ADM-... or GC-SUP-..." required />
+        </div>
+        <button type="submit" class="btn-action" id="btn-register">Create Verified Account</button>
+      </form>
+
+      <!-- 3. FORGOT PASSWORD FORM -->
+      <div id="form-forgot" style="display:none;">
+        <form id="form-forgot-request" onsubmit="handleForgotRequest(event)">
+          <div class="auth-field">
+            <label class="auth-label" for="forgot-email">Registered Email Address</label>
+            <input id="forgot-email" type="email" class="auth-input" placeholder="admin@greenovation.msit" required />
+          </div>
+          <button type="submit" class="btn-action">Send 6-Digit Email Reset Code</button>
+        </form>
+
+        <form id="form-forgot-reset" style="display:none;" onsubmit="handleResetSubmit(event)">
+          <div class="auth-field">
+            <label class="auth-label" for="reset-email">Email</label>
+            <input id="reset-email" type="email" class="auth-input" required readonly />
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="reset-code">6-Digit Verification Code</label>
+            <input id="reset-code" type="text" class="auth-input" placeholder="123456" maxlength="6" required />
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="reset-password">New Strong Password</label>
+            <div class="pw-wrap">
+              <input id="reset-password" type="password" class="auth-input" placeholder="Min 8 chars, upper, lower, num, symbol" required />
+              <button type="button" class="pw-toggle" onclick="togglePw('reset-password', this)">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn-action">Verify Code &amp; Update Password</button>
+          <div class="auth-links">
+            <button type="button" class="auth-link" onclick="resetForgotFlow()">&larr; Request New Code</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="auth-error" class="error-text"></div>
+      <div id="auth-success" class="success-box" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="brand-group">
+      <div class="brand-icon">
+        <img src="/assets/favicon.png" alt="Greenovation" onerror="this.style.display='none'" />
+      </div>
+      <div class="brand-meta">
+        <div class="brand-title">Green<span>ovation</span> Command</div>
+        <div class="brand-sub" id="user-telemetry">// TACTICAL HEADLESS CMS :: FLASK + MONGODB</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="superadmin-deploy-toggle" class="cloud-switch-btn" style="display:none;" onclick="toggleDeploymentTarget()">
+        <span id="deploy-toggle-label">ENV: PROD</span>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <button type="button" id="superadmin-cloud-toggle" class="cloud-switch-btn" style="display:none;" onclick="toggleCloudinaryRender()">
+        <span id="cloud-toggle-label">CLOUDINARY: ON</span>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <span class="badge-tactical" id="role-badge" style="margin:0;">
+        <span class="pulse-dot"></span>
+        <span id="role-badge-text">ADMIN</span>
+      </span>
+      <button type="button" id="btn-publish-live" class="btn-create" style="padding:0.48rem 0.95rem; font-size:0.7rem;" onclick="publishChangesLive()">▲ PUBLISH → PROD</button>
+      <button type="button" id="btn-sync-live" class="btn-ghost" onclick="syncFromLiveWebsite()">↻ Sync Live</button>
+      <button type="button" class="btn-ghost btn-lockout" onclick="lockConsole()">[!] Lock Console</button>
+    </div>
+  </header>
+
+  <!-- Metrics Bar -->
+  <div class="metrics-bar">
+    <div class="metric-card" onclick="switchTab('events')">
+      <span class="metric-idx">01 // OPS</span>
+      <div class="metric-val" id="stat-events">0</div>
+      <div class="metric-lbl">Events</div>
+    </div>
+    <div class="metric-card" onclick="switchTab('members')">
+      <span class="metric-idx">02 // UNIT</span>
+      <div class="metric-val" id="stat-members">0</div>
+      <div class="metric-lbl">Personnel</div>
+    </div>
+    <div class="metric-card" onclick="switchTab('achievements')">
+      <span class="metric-idx">03 // LOGS</span>
+      <div class="metric-val" id="stat-achievements">0</div>
+      <div class="metric-lbl">Milestones</div>
+    </div>
+    <div class="metric-card" onclick="switchTab('magazines')">
+      <span class="metric-idx">04 // PUBS</span>
+      <div class="metric-val" id="stat-magazines">0</div>
+      <div class="metric-lbl">Publications</div>
+    </div>
+    <div class="metric-card" onclick="switchTab('gallery')">
+      <span class="metric-idx">05 // FEED</span>
+      <div class="metric-val" id="stat-gallery">0</div>
+      <div class="metric-lbl">Gallery Stream</div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" id="tab-btn-events" onclick="switchTab('events')">01 // Events & Ops</button>
+    <button class="tab-btn" id="tab-btn-members" onclick="switchTab('members')">02 // Team & Personnel</button>
+    <button class="tab-btn" id="tab-btn-achievements" onclick="switchTab('achievements')">03 // Achievements</button>
+    <button class="tab-btn" id="tab-btn-magazines" onclick="switchTab('magazines')">04 // Publications</button>
+    <button class="tab-btn" id="tab-btn-gallery" onclick="switchTab('gallery')">05 // Gallery Stream</button>
+    <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">06 // Site Protocol</button>
+    <button class="tab-btn" id="tab-btn-account" onclick="switchTab('account')">07 // Access Vault</button>
+  </div>
+
+  <!-- Main View -->
+  <main id="app-content"></main>
+
+  <!-- Universal Modal Form -->
+  <div class="modal-overlay" id="modal-container">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Edit Entry</h2>
+        <button class="btn-close" onclick="closeModal()">&times;</button>
+      </div>
+      <form id="modal-form" onsubmit="handleFormSubmit(event)">
+        <div id="modal-fields"></div>
+        <div style="display:flex; gap:0.75rem; margin-top:1.5rem;">
+          <button type="submit" class="btn-action">Save to Data Store</button>
+          <button type="button" class="btn-ghost" onclick="closeModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"><span style="color:var(--valo-green); font-weight:700;">//</span> <span id="toast-msg">Operation completed</span></div>
+
+  <!-- Non-Intrusive Global Activity Indicator -->
+  <div id="top-progress-bar"><div class="cms-progress-runner"></div></div>
+  <div id="activity-pill" role="status" aria-live="polite">
+    <span class="cms-spinner" aria-hidden="true"></span>
+    <span id="activity-pill-text">PROCESSING...</span>
+  </div>
+
+  <script>window.__PORTAL_ROLE__ = "{{ portal_role|default('admin') }}";</script>
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

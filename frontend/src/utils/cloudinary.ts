@@ -45,8 +45,11 @@ export async function initCloudinaryConfig(): Promise<void> {
   if (configInitStarted) return;
   configInitStarted = true;
 
+  const backendBase = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
+  const statusUrl = `${backendBase}/api/cloudinary-status`;
+
   try {
-    const res = await fetch('/api/cloudinary-status', { cache: 'no-store' });
+    const res = await fetch(statusUrl, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (typeof data?.cloudinaryEnabled === 'boolean') {

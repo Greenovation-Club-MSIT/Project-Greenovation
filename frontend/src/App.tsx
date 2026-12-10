@@ -6,10 +6,12 @@ import { valoAudio } from './utils/audio';
 import { BackgroundParticles } from './components/layout/BackgroundParticles';
 import { initGlobalGlitchHover } from './utils/glitchHover';
 import { initCloudinaryConfig } from './utils/cloudinary';
+import { initSubmissionAuthLifecycle } from './utils/submissionAuth';
 
 // Pages
 import { HomePage } from './pages/HomePage';
 import { EventsPage } from './pages/EventsPage';
+import { EventRegisterPage } from './pages/EventRegisterPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { MembersPage } from './pages/MembersPage';
 import { GalleryPage } from './pages/GalleryPage';
@@ -168,11 +170,15 @@ export default function App() {
     };
   }, []);
 
-  // Global Button & Link Glitch Hover Animation + Runtime Cloudinary Toggle Sync
+  // Global Button & Link Glitch Hover Animation + Runtime Cloudinary Toggle Sync + 30m Session Auto-Terminate
   useEffect(() => {
     initCloudinaryConfig();
-    const cleanup = initGlobalGlitchHover();
-    return cleanup;
+    const cleanupGlitch = initGlobalGlitchHover();
+    const cleanupAuthLifecycle = initSubmissionAuthLifecycle();
+    return () => {
+      cleanupGlitch();
+      cleanupAuthLifecycle();
+    };
   }, []);
 
   return (
@@ -187,6 +193,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
             <Route path="/achievements" element={<AchievementsPage />} />
             <Route path="/members" element={<MembersPage />} />
             <Route path="/gallery" element={<GalleryPage />} />

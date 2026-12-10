@@ -3,13 +3,13 @@ import { Users, Award } from 'lucide-react';
 import { Member } from '../../types';
 import { SectionHeader } from '../ui/Shared';
 import { MemberCard } from './MembersSection';
+import { fetchCollectionData } from '../../utils/api';
 
 export const HomeAdvisorsSection: React.FC = () => {
   const [advisors, setAdvisors] = useState<Member[]>([]);
 
   useEffect(() => {
-    fetch('/data/members.json')
-      .then(res => res.json())
+    fetchCollectionData<Member[]>('members', '/data/members.json')
       .then((data: Member[]) => {
         setAdvisors(data.filter(m => m.category === 'faculty'));
       })
@@ -45,8 +45,7 @@ export const HomeFoundersSection: React.FC = () => {
   const [founders, setFounders] = useState<Member[]>([]);
 
   useEffect(() => {
-    fetch('/data/members.json')
-      .then(res => res.json())
+    fetchCollectionData<Member[]>('members', '/data/members.json')
       .then((data: Member[]) => {
         const roleRank: Record<string, number> = {
           'president': 1,
@@ -72,8 +71,13 @@ export const HomeFoundersSection: React.FC = () => {
           return roleRank[clean] !== undefined ? roleRank[clean] : 50;
         };
 
-        const getTenureScore = (tenure?: string) => {
+        const getTenureScore = (tenure?: string | { startDate: string; endDate: string }) => {
           if (!tenure) return 0;
+          if (typeof tenure === 'object') {
+            const startYear = new Date(tenure.startDate).getFullYear() || 0;
+            const endYear = new Date(tenure.endDate).getFullYear() || startYear;
+            return endYear * 10000 + startYear;
+          }
           const match = tenure.match(/\d{4}/g);
           if (!match) return 0;
           const endYear = parseInt(match[match.length - 1], 10);

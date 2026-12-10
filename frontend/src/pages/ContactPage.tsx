@@ -1,8 +1,13 @@
 import React from 'react';
 import { SectionHeader } from '../components/ui/Shared';
 import { Mail, MapPin, MessageSquare, Linkedin, Instagram, Youtube } from 'lucide-react';
+import { useSiteConfig } from '../utils/siteConfig';
 
 export const ContactPage: React.FC = () => {
+  const { contact } = useSiteConfig();
+  const locationLines = (contact.location || '').split('\n').filter(Boolean);
+  const igHandle = contact.instagram?.match(/instagram\.com\/([^/?#]+)/i)?.[1];
+  const ytHandle = contact.youtube?.match(/youtube\.com\/(@?[^/?#]+)/i)?.[1];
   return (
     <div className="pt-20 lg:pt-24 min-h-screen pb-24">
       <div className="container mx-auto px-6 max-w-5xl">
@@ -24,7 +29,14 @@ export const ContactPage: React.FC = () => {
                 <MapPin className="text-valo-green shrink-0 mt-1" />
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">Location</div>
-                  <div className="text-white">Meghnad Saha Institute of Technology<br/>Behind Urbana Complex Near,<br/>Ruby General Hospital,<br/>Anandapur Rd, Uchhepota,<br/>Kolkata, West Bengal 700150</div>
+                  <div className="text-white">
+                    {locationLines.map((line, idx) => (
+                      <React.Fragment key={idx}>
+                        {line}
+                        {idx < locationLines.length - 1 && <br />}
+                      </React.Fragment>
+                    ))}
+                  </div>
                 </div>
               </div>
               
@@ -32,7 +44,7 @@ export const ContactPage: React.FC = () => {
                 <Mail className="text-valo-green shrink-0 mt-1" />
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">Email Relay</div>
-                  <div className="text-white break-all">greeninnovationclubmsit@gmail.com</div>
+                  <a href={`mailto:${contact.email}`} className="text-white hover:text-valo-green transition-colors break-all">{contact.email}</a>
                 </div>
               </div>
             </div>
@@ -53,7 +65,7 @@ export const ContactPage: React.FC = () => {
                    <div>
                      <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">LinkedIn Network</div>
                      <a 
-                       href="https://www.linkedin.com/company/greenovation-club-meghnad-saha-institute-of-technology/" 
+                       href={contact.linkedin} 
                        target="_blank" 
                        rel="noopener noreferrer" 
                        className="text-white hover:text-valo-green transition-colors font-sans"
@@ -68,12 +80,12 @@ export const ContactPage: React.FC = () => {
                    <div>
                      <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">Instagram Broadcast</div>
                      <a 
-                       href="https://www.instagram.com/greenovation_msit/" 
+                       href={contact.instagram} 
                        target="_blank" 
                        rel="noopener noreferrer" 
                        className="text-white hover:text-valo-green transition-colors font-sans"
                      >
-                       @greenovation_msit
+                       {igHandle ? `@${igHandle}` : contact.instagram}
                      </a>
                    </div>
                  </div>
@@ -83,12 +95,12 @@ export const ContactPage: React.FC = () => {
                    <div>
                      <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">YouTube Transmission</div>
                      <a 
-                       href="https://www.youtube.com/@GreenovationClubofMSIT" 
+                       href={contact.youtube} 
                        target="_blank" 
                        rel="noopener noreferrer" 
                        className="text-white hover:text-valo-green transition-colors font-sans"
                      >
-                       @GreenovationClubofMSIT
+                       {ytHandle || contact.youtube}
                      </a>
                    </div>
                  </div>
@@ -98,7 +110,7 @@ export const ContactPage: React.FC = () => {
                    <div>
                      <div className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-1">WhatsApp Community</div>
                      <a 
-                       href="https://chat.whatsapp.com/KVp2Tux6jLn2gCncLAYRgE" 
+                       href={contact.whatsapp} 
                        target="_blank" 
                        rel="noopener noreferrer" 
                        className="text-white hover:text-valo-green transition-colors font-sans inline-flex items-center gap-1.5"

@@ -5,7 +5,10 @@
     "role": "President",
     "image": "images/members/Ankit Mondal.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/ankit-mondal-824272330/",
       "github": "https://github.com/itz-ankit-425"
@@ -17,7 +20,10 @@
     "role": "Vice President",
     "image": "images/members/Jash Saha.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/jash-saha-a668532b2/",
       "github": "https://github.com/HaGGARdTREASon"
@@ -29,7 +35,10 @@
     "role": "Secretary",
     "image": "images/members/Mahima Banerjee.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/mahima-banerjee-69ba98387/",
       "github": "https://github.com/mahimaBanerjee"
@@ -41,7 +50,10 @@
     "role": "Joint Secretary",
     "image": "images/members/Srijita Mondal.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/srijita-mondal-276046314/",
       "github": "https://github.com/Sritz16"
@@ -53,7 +65,10 @@
     "role": "Treasurer",
     "image": "images/members/Avik Bhattacharya.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/avik-bhattacharya-b9b7b92b1/",
       "github": "https://github.com/Avik-Bhattacharya/"
@@ -65,7 +80,10 @@
     "role": "Admin Head",
     "image": "images/members/Shiny Priya.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/shiny-priya-1975b531a"
     }
@@ -76,7 +94,10 @@
     "role": "Coordinator",
     "image": "images/members/Shuvajit Samanta.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/shuvajit-samanta-774104312/",
       "github": "https://github.com/SamantaX-31"
@@ -88,7 +109,10 @@
     "role": "Membership Lead",
     "image": "images/members/Sovanjana Ganguly.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://in.linkedin.com/in/sovanjana-ganguly-997543333/",
       "instagram": "https://www.instagram.com/sv_ganguly/"
@@ -100,7 +124,10 @@
     "role": "Membership Co-Lead",
     "image": "images/members/Nayanika Halder.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/nayanika-halder-44bb36302/",
       "github": "https://github.com/Nayanika530"
@@ -112,7 +139,10 @@
     "role": "PR Lead",
     "image": "images/members/Samridha Banerjee.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://in.linkedin.com/in/samridha-banerjee-91b2b5323/",
       "github": "https://github.com/SamridhaBanerjee"
@@ -124,7 +154,10 @@
     "role": "Creative Lead",
     "image": "images/members/Poulami Roy.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/poulami-roy-a80768384/",
       "instagram": "https://www.instagram.com/_.poulamiiii/"
@@ -136,7 +169,10 @@
     "role": "Editor Lead",
     "image": "images/members/Samapti Sahoo.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "github": "https://github.com/Samapti-Sahoo"
     }
@@ -147,7 +183,10 @@
     "role": "Core Member",
     "image": "images/members/Adrish Sarkar.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/adrish-sarkar/",
       "github": "https://github.com/Adrish177"
@@ -159,7 +198,10 @@
     "role": "Core Member",
     "image": "images/members/Arghya Ghosh.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/arghya-ghosh-b95196289/",
       "github": "https://github.com/7319478065"
@@ -171,7 +213,10 @@
     "role": "Core Member",
     "image": "images/members/Devayudh Chatterjee.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/devayudh-chatterjee-380754333/",
       "github": "https://github.com/Raziel206"
@@ -183,7 +228,10 @@
     "role": "Core Member",
     "image": "images/members/Priyanka Jha.jpg",
     "category": "core",
-    "tenure": "2026 - 2027",
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    },
     "socials": {
       "instagram": "https://www.instagram.com/Priyu_priyankajha/"
     }
@@ -195,7 +243,10 @@
     "image": "images/members/Rohan Ghosh.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/rohan-ghosh-14248a27b/",
       "github": "https://github.com/rohan250903"
@@ -208,7 +259,10 @@
     "image": "images/members/Pushkar Pan.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/pushkar-pan-61b515281/",
       "github": "https://github.com/Myst-BlRazeio"
@@ -221,17 +275,23 @@
     "image": "images/members/Soumik Rakshit.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {}
   },
   {
     "id": "m36",
-    "name": "Ushashi Saha",
+    "name": "Usashi Saha",
     "role": "Former Admin Head",
-    "image": "images/members/Ushashi Saha.jpg",
+    "image": "images/members/Usashi Saha.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/usashi-saha-187a60289/",
       "instagram": "https://www.instagram.com/the_smiling_soul15/"
@@ -244,7 +304,10 @@
     "image": "images/members/Rupankar Pal.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {}
   },
   {
@@ -254,7 +317,10 @@
     "image": "images/members/Anwesha Chowdhury.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2025 - 2026",
+    "tenure": {
+      "startDate": "2025-01-01",
+      "endDate": "2026-12-31"
+    },
     "socials": {
       "linkedin": "https://www.linkedin.com/in/anwesha-chowdhury-11082025a/",
       "instagram": "https://www.instagram.com/elegantgirliee/"
@@ -267,7 +333,10 @@
     "image": "images/members/Kathakali Naskar.jpeg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2024 - 2025",
+    "tenure": {
+      "startDate": "2024-01-01",
+      "endDate": "2025-12-31"
+    },
     "socials": {}
   },
   {
@@ -277,7 +346,10 @@
     "image": "images/members/Avilash Bhowmick.jpg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2024 - 2025",
+    "tenure": {
+      "startDate": "2024-01-01",
+      "endDate": "2025-12-31"
+    },
     "socials": {}
   },
   {
@@ -287,7 +359,10 @@
     "image": "images/members/Adrija Paul.jpeg",
     "category": "past",
     "legacy": "founder",
-    "tenure": "2024 - 2025",
+    "tenure": {
+      "startDate": "2024-01-01",
+      "endDate": "2025-12-31"
+    },
     "socials": {}
   },
   {
@@ -296,7 +371,10 @@
     "role": "Former Advisor",
     "image": "images/members/Namrata Sinha Roy.jpg",
     "category": "past",
-    "tenure": "2024 - 2025",
+    "tenure": {
+      "startDate": "2024-01-01",
+      "endDate": "2025-12-31"
+    },
     "socials": {}
   },
   {
@@ -308,6 +386,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/adrito2007/",
       "github": "https://github.com/ADRITO-BHOWMICK"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -319,6 +401,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/arpan-pattanayak-71a529405/",
       "instagram": "https://www.instagram.com/arpanpattanayak2003?igsh=MXQ4ZmhzcWRtMWhyeg=="
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -330,6 +416,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/jyoti-kumari-shaw-429175395/",
       "github": "https://github.com/jyotitocool-bit"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -340,6 +430,10 @@
     "category": "executive",
     "socials": {
       "linkedin": "https://www.linkedin.com/in/moyuk-jyoti-dasgupta-124202354/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -351,6 +445,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/raunak-das-681428330/",
       "github": "https://github.com/RaunakDas10"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -361,6 +459,10 @@
     "category": "executive",
     "socials": {
       "linkedin": "https://www.linkedin.com/in/rupankan-hazra-08530136a/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -372,6 +474,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/sanchita-saha-75b980368/",
       "instagram": "https://www.instagram.com/pwreittesss/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -380,7 +486,11 @@
     "role": "",
     "image": "images/members/Saptak Mondal.jpg",
     "category": "executive",
-    "socials": {}
+    "socials": {},
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    }
   },
   {
     "id": "m27",
@@ -390,6 +500,10 @@
     "category": "executive",
     "socials": {
       "instagram": "https://www.instagram.com/__sata__tales__/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -401,6 +515,10 @@
     "socials": {
       "linkedin": "https://www.linkedin.com/in/sayan-kumar-pal-70b96a353/",
       "instagram": "https://www.instagram.com/saya_n9572/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -409,7 +527,11 @@
     "role": "",
     "image": "images/members/Akangsha Bhuniya.jpeg",
     "category": "executive",
-    "socials": {}
+    "socials": {},
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    }
   },
   {
     "id": "m38",
@@ -419,6 +541,10 @@
     "category": "executive",
     "socials": {
       "instagram": "https://www.instagram.com/redox_mint/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -430,6 +556,10 @@
     "socials": {
       "github": "https://github.com/sabkabap2006",
       "instagram": "https://www.instagram.com/sayantanpaltheone"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -441,6 +571,10 @@
     "socials": {
       "github": "https://github.com/KAUSTAV-GH",
       "linkedin": "https://www.linkedin.com/in/kaustav-ghosh-hazra-27876037b"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -451,6 +585,10 @@
     "category": "executive",
     "socials": {
       "instagram": "https://www.instagram.com/an_engineers_lens"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -555,7 +693,11 @@
     "role": "",
     "image": "images/members/Rajashree Karmakar.jpg",
     "category": "advisor",
-    "socials": {}
+    "socials": {},
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    }
   },
   {
     "id": "m6",
@@ -565,6 +707,10 @@
     "category": "advisor",
     "socials": {
       "linkedin": "https://www.linkedin.com/in/anushka-pain-18b55124a/"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   },
   {
@@ -573,7 +719,11 @@
     "role": "",
     "image": "images/members/Tanisha Roy.jpg",
     "category": "advisor",
-    "socials": {}
+    "socials": {},
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
+    }
   },
   {
     "id": "m46",
@@ -584,6 +734,10 @@
     "socials": {
       "instagram": "https://www.instagram.com/tuli__13",
       "linkedin": "https://www.linkedin.com/in/bidisha-nandi-b17658320"
+    },
+    "tenure": {
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31"
     }
   }
 ]

@@ -2,6 +2,31 @@
  * Constants for Greenovation Club Website
  */
 
+export type FormFieldType = 'text' | 'email' | 'tel' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'poll';
+
+export interface FormField {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  required?: boolean;
+  allowMultiple?: boolean;
+  maxSelections?: number | null;
+  exactSelections?: boolean;
+  placeholder?: string;
+  image?: string;
+  options?: string[];
+  optionImages?: Record<string, string>;
+}
+
+export interface EventFormConfig {
+  heading?: string;
+  notice?: string;
+  sheetUrl?: string;
+  oneSubmissionPerIp?: boolean;
+  blockVpn?: boolean;
+  formFields?: FormField[];
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -11,6 +36,8 @@ export interface Event {
   location: string;
   image: string;
   longDescription: string;
+  hasForm?: boolean;
+  formConfig?: EventFormConfig;
 }
 
 export interface Member {
@@ -20,7 +47,7 @@ export interface Member {
   image: string;
   category: 'core' | 'advisor' | 'faculty' | 'executive' | 'past';
   legacy?: 'founder';
-  tenure?: string;
+  tenure?: string | { startDate: string; endDate: string };
   socials: {
     twitter?: string;
     linkedin?: string;

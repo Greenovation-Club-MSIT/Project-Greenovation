@@ -6,6 +6,7 @@ import { CloudImage } from '../ui/CloudImage';
 import { PhotoStreamLoop } from '../ui/PhotoStreamLoop';
 import { Magazine } from '../../types';
 import { valoAudio } from '../../utils/audio';
+import { fetchCollectionData } from '../../utils/api';
 import initialGalleryImages from 'virtual:gallery-images';
 
 export const GallerySection: React.FC = () => {
@@ -291,17 +292,16 @@ export const GallerySection: React.FC = () => {
   }, [selectedImage, galleryImages, currentIndex]);
 
   useEffect(() => {
-    fetch('/data/gallery.json')
-      .then(res => res.json())
+    fetchCollectionData<Array<string | { image: string }>>('gallery', '/data/gallery.json')
       .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-          setGalleryImages(data);
+        if (Array.isArray(data)) {
+          const normalized = data.map(item => (typeof item === 'string' ? item : item?.image)).filter(Boolean) as string[];
+          setGalleryImages(normalized);
         }
       })
       .catch(err => console.error('Error fetching gallery images:', err));
 
-    fetch('/data/magazines.json')
-      .then(res => res.json())
+    fetchCollectionData<Magazine[]>('magazines', '/data/magazines.json')
       .then(data => setMagazines(data))
       .catch(err => console.error('Error fetching magazines:', err));
   }, []);

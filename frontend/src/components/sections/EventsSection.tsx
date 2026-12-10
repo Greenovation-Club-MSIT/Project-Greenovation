@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar, MapPin, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Event } from '../../types';
 import { SectionHeader, ValoButton } from '../ui/Shared';
 import { CloudImage } from '../ui/CloudImage';
+import { HumanAuthModal } from '../ui/HumanAuthModal';
 import { valoAudio } from '../../utils/audio';
+import { fetchCollectionData, getTrustedNowMs } from '../../utils/api';
+import { getStoredFormSession } from '../../utils/submissionAuth';
 
 const toMilliseconds = (timestamp: number): number => {
   return timestamp < 10000000000 ? timestamp * 1000 : timestamp;
@@ -55,10 +59,12 @@ const formatEventTime = (startTime: number, endTime?: number): string => {
 };
 
 export const EventsSection: React.FC = () => {
+  const navigate = useNavigate();
   const [events, setEvents] = useState<Event[]>([]);
   const [activeCategory, setActiveCategory] = useState<'past' | 'ongoing' | 'upcoming'>('upcoming');
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
-  const [currentTime, setCurrentTime] = useState<number>(Date.now());
+  const [authEventId, setAuthEventId] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState<number>(() => getTrustedNowMs());
 
   // Phone view horizontal carousel state (same mechanic as magazines)
   const [activeEventIndex, setActiveEventIndex] = useState(0);
@@ -70,13 +76,16 @@ export const EventsSection: React.FC = () => {
   const isDraggingRef = useRef(false);
 
   useEffect(() => {
-    fetch('/data/events.json')
-      .then(res => res.json())
-      .then(data => setEvents(data))
+    fetchCollectionData<Event[] | { events?: Event[] }>('events', '/data/events.json')
+      .then(data => {
+        setCurrentTime(getTrustedNowMs());
+        const normalized = Array.isArray(data) ? data : (Array.isArray(data?.events) ? data.events : []);
+        setEvents(normalized);
+      })
       .catch(err => console.error('Error fetching events data:', err));
 
     const interval = setInterval(() => {
-      setCurrentTime(Date.now());
+      setCurrentTime(getTrustedNowMs());
     }, 60000);
     return () => clearInterval(interval);
   }, []);
@@ -470,8 +479,22 @@ export const EventsSection: React.FC = () => {
                         </div>
                       </div>
 
-                      {selectedCat !== 'past' && (
-                        <ValoButton className="w-full">Initialize Registration</ValoButton>
+                      {selectedCat !== 'past' && selectedEvent.hasForm && (
+                        <ValoButton
+                          className="w-full"
+                          onClick={() => {
+                            valoAudio.playClick();
+                            const targetId = encodeURIComponent(selectedEvent.id);
+                            if (getStoredFormSession()) {
+                              setSelectedEvent(null);
+                              navigate(`/events/${targetId}/register`);
+                            } else {
+                              setAuthEventId(selectedEvent.id);
+                            }
+                          }}
+                        >
+                          Initialize Registration
+                        </ValoButton>
                       )}
                     </div>
                   </div>
@@ -481,6 +504,21 @@ export const EventsSection: React.FC = () => {
           );
         })()}
       </AnimatePresence>
+
+      <HumanAuthModal
+        isOpen={Boolean(authEventId)}
+        scope={authEventId ? `events:${authEventId}` : 'general'}
+        actionLabel="Verify & Open Registration"
+        onClose={() => setAuthEventId(null)}
+        onAuthenticated={() => {
+          const targetId = authEventId ? encodeURIComponent(authEventId) : '';
+          setAuthEventId(null);
+          setSelectedEvent(null);
+          if (targetId) {
+            navigate(`/events/${targetId}/register`);
+          }
+        }}
+      />
     </section>
   );
 };
