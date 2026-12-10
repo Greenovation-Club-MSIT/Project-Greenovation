@@ -276,20 +276,11 @@ export function initSubmissionAuthLifecycle(): () => void {
     void terminateFormSession('leave');
   };
 
-  const handlePageShow = (e: PageTransitionEvent) => {
-    if (e.persisted) {
-      clearLocalFormSession();
-    }
-  };
-
-  window.addEventListener('pagehide', handleLeave);
+  // Use beforeunload so mobile Safari app-switching / pagehide BFCache doesn't wipe active form sessions
   window.addEventListener('beforeunload', handleLeave);
-  window.addEventListener('pageshow', handlePageShow);
 
   return () => {
-    window.removeEventListener('pagehide', handleLeave);
     window.removeEventListener('beforeunload', handleLeave);
-    window.removeEventListener('pageshow', handlePageShow);
     lifecycleInitialized = false;
   };
 }

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import secrets
@@ -84,6 +85,8 @@ def verify_turnstile_token(ts_token: str, client_ip: str) -> tuple[bool, str]:
 
 def create_form_challenge(client_ip: str, user_agent: str, scope: str = "general") -> dict:
     challenge_id = secrets.token_urlsafe(18)
+    pow_prefix = secrets.token_hex(8)
+    pow_difficulty = 3
     now = utc_now()
     expires_at = now + timedelta(seconds=FORM_CHALLENGE_TTL_SEC)
 
@@ -93,6 +96,8 @@ def create_form_challenge(client_ip: str, user_agent: str, scope: str = "general
             "scope": str(scope or "general")[:120],
             "ip": client_ip,
             "ua_hash": sha256_hex(user_agent),
+            "pow_prefix": pow_prefix,
+            "pow_difficulty": pow_difficulty,
             "issued_at": now,
             "expires_at": expires_at,
         }
@@ -102,6 +107,7 @@ def create_form_challenge(client_ip: str, user_agent: str, scope: str = "general
         "challengeId": challenge_id,
         "mode": "turnstile",
         "siteKey": TURNSTILE_SITE_KEY,
+        "pow": {"prefix": pow_prefix, "difficulty": pow_difficulty},
         "expiresInSeconds": FORM_CHALLENGE_TTL_SEC,
     }
 
@@ -113,6 +119,8 @@ def verify_form_challenge(
     telemetry: dict | None,
     client_ip: str,
     user_agent: str,
+    pow_nonce: str = "",
+    solve_ms: int | float = 0,
 ) -> tuple[int, dict]:
     if honeypot:
         if challenge_id:
@@ -150,13 +158,29 @@ def verify_form_challenge(
             form_challenges_col.delete_one({"_id": doc["_id"]})
             return 400, {"error": "Verification challenge expired. Please retry.", "code": "CHALLENGE_EXPIRED"}
 
-    if doc.get("ip") != client_ip or doc.get("ua_hash") != sha256_hex(user_agent):
+    # Bind on browser User-Agent hash (phones on 4G/5G Happy Eyeballs frequently swap IPv4/IPv6 between calls)
+    if doc.get("ua_hash") != sha256_hex(user_agent):
         form_challenges_col.delete_one({"_id": doc["_id"]})
-        return 403, {"error": "Challenge origin mismatch. Please refresh verification.", "code": "BOT_DETECTED"}
+        return 403, {"error": "Challenge browser mismatch. Please refresh verification.", "code": "BOT_DETECTED"}
 
-    ok_ts, ts_err = verify_turnstile_token(turnstile_token, client_ip)
-    if not ok_ts:
-        return 403, {"error": ts_err, "code": "TURNSTILE_FAILED"}
+    clean_ts = str(turnstile_token or "").strip()
+    clean_nonce = str(pow_nonce or "").strip()
+    if clean_ts:
+        ok_ts, ts_err = verify_turnstile_token(clean_ts, client_ip)
+        if not ok_ts:
+            return 403, {"error": ts_err, "code": "TURNSTILE_FAILED"}
+    elif clean_nonce and doc.get("pow_prefix"):
+        diff = max(2, int(doc.get("pow_difficulty") or 3))
+        digest = hashlib.sha256(f"{doc['pow_prefix']}:{clean_nonce}".encode("utf-8")).hexdigest()
+        if not digest.startswith("0" * diff):
+            return 403, {"error": "Device verification check failed. Please retry.", "code": "POW_FAILED"}
+        try:
+            if float(solve_ms or 0) < 350:
+                return 403, {"error": "Verification completed too rapidly. Please retry.", "code": "BOT_DETECTED"}
+        except (TypeError, ValueError):
+            pass
+    else:
+        return 403, {"error": "Please complete authentication verification.", "code": "TURNSTILE_FAILED"}
 
     # Passed Turnstile & bot checks -> consume challenge & issue 30-min session token
     form_challenges_col.delete_one({"_id": doc["_id"]})
@@ -209,8 +233,8 @@ def validate_form_session(raw_token: str | None, client_ip: str, user_agent: str
             form_sessions_col.delete_one({"_id": doc["_id"]})
             return None, "Your 30-minute verification session has expired. Please re-authenticate."
 
-    if doc.get("ip") != client_ip or doc.get("ua_hash") != sha256_hex(user_agent):
-        return None, "Session binding mismatch. Please verify again."
+    if doc.get("ua_hash") != sha256_hex(user_agent):
+        return None, "Session browser mismatch. Please verify again."
 
     form_sessions_col.update_one({"_id": doc["_id"]}, {"$set": {"last_seen_at": now}})
     return doc, ""

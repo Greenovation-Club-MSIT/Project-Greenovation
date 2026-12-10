@@ -179,6 +179,8 @@ def form_auth_verify():
         "telemetry": body.get("telemetry"),
         "client_ip": client_ip,
         "user_agent": user_agent,
+        "pow_nonce": str(body.get("powNonce") or ""),
+        "solve_ms": body.get("solveMs") or 0,
     }
 
     if policy.get("blockVpn"):
