@@ -4,6 +4,7 @@ from flask import Flask, Response, make_response, redirect, request
 
 from .config import FLASK_SECRET_KEY, IS_PROD, STATIC_DIR, TEMPLATES_DIR
 from .db import init_database
+from .keep_alive import start_keep_alive
 from .routes import register_blueprints
 from .security import check_rate_limit, error_response, get_client_ip, resolve_cors_origin
 
@@ -82,5 +83,6 @@ def create_app() -> Flask:
         return redirect("/admin/", code=302)
 
     register_blueprints(app)
+    start_keep_alive()
     return app
 
