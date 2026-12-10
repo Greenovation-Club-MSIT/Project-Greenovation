@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -24,6 +25,7 @@ from .config import (
     SMTP_PASS,
     SMTP_PORT,
     SMTP_USER,
+    TURNSTILE_SECRET_KEY,
     _KEY_BYTES,
 )
 from .db import sessions_col, users_col
@@ -110,7 +112,34 @@ def normalize_ip(raw_ip: str | None) -> str:
         return ""
 
 
+def _extract_signed_proxy_client_ip() -> str:
+    if not TURNSTILE_SECRET_KEY:
+        return ""
+    proxied_ip = normalize_ip(request.headers.get("X-Proxy-Client-IP"))
+    ts_str = str(request.headers.get("X-Proxy-TS") or "").strip()
+    sig_str = str(request.headers.get("X-Proxy-Sig") or "").strip()
+    if not proxied_ip or not ts_str or not sig_str:
+        return ""
+    try:
+        ts_val = int(ts_str)
+    except ValueError:
+        return ""
+    if abs(time.time() - ts_val) > 60:
+        return ""
+    expected = base64.urlsafe_b64encode(
+        hmac.new(
+            TURNSTILE_SECRET_KEY.encode("utf-8"),
+            f"{proxied_ip}|{ts_val}".encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
+    ).decode("ascii").rstrip("=")
+    return proxied_ip if hmac.compare_digest(sig_str, expected) else ""
+
+
 def get_client_ip() -> str:
+    signed_ip = _extract_signed_proxy_client_ip()
+    if signed_ip:
+        return signed_ip
     for header_name in ("CF-Connecting-IP", "True-Client-IP"):
         normalized = normalize_ip(request.headers.get(header_name))
         if normalized:

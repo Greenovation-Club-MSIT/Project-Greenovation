@@ -5,7 +5,11 @@ coverage/
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
 .firebase/
+.wrangler/
+.dev.vars
 .venv/
 __pycache__/
 *.pyc

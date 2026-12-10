@@ -22,19 +22,18 @@ _TOR_CACHE_TTL_SEC = 6 * 60 * 60
 _MEM_IP_CACHE_TTL_SEC = 5 * 60
 _DB_IP_CACHE_TTL_SEC = 60 * 60
 _LOCAL_OUTBOUND_TTL_SEC = 10
+_VPN_POLICY_VERSION = 2
 
 _SUSPICIOUS_PROXY_HEADERS = (
-    "Proxy-Connection",
-    "X-Proxy-ID",
     "X-Anonymizer",
     "X-Tor-Exit",
 )
 
-_VPN_HOSTING_KEYWORDS = (
+_KNOWN_VPN_PROVIDERS = (
     "mullvad",
     "nordvpn",
     "protonvpn",
-    "proton ag",
+    "proton vpn",
     "surfshark",
     "expressvpn",
     "cyberghost",
@@ -44,29 +43,23 @@ _VPN_HOSTING_KEYWORDS = (
     "tunnelbear",
     "ivacy",
     "hide.me",
+    "ipvanish",
+    "vyprvpn",
+    "purevpn",
+    "airvpn",
+    "perfect privacy",
+    "azirevpn",
+    "ivpn",
     "cloudflare warp",
-    "m247",
-    "datacamp",
-    "choopa",
-    "vultr",
-    "digitalocean",
-    "hetzner",
-    "linode",
-    "akamai connected cloud",
-    "ovh",
-    "contabo",
-    "leaseweb",
-    "packethub",
-    "tzulo",
-    "serverel",
-    "njalla",
-    "scaleway",
-    "amazon data services",
-    "amazon technologies",
-    "google cloud",
-    "oracle cloud",
-    "microsoft azure",
 )
+
+_BENIGN_PROXYCHECK_TYPES = {
+    "hosting",
+    "business",
+    "education",
+    "wireless",
+    "residential",
+}
 
 
 def is_public_ip(ip_str: str | None) -> bool:
@@ -90,7 +83,7 @@ def _matches_vpn_hosting_text(*parts: str | None) -> str | None:
     combined = " ".join(str(p or "") for p in parts).lower()
     if not combined.strip():
         return None
-    for kw in _VPN_HOSTING_KEYWORDS:
+    for kw in _KNOWN_VPN_PROVIDERS:
         if kw in combined:
             return kw
     return None
@@ -164,19 +157,22 @@ def _query_providers(ip_str: str) -> dict:
             provider_name = str(entry.get("provider") or entry.get("organisation") or "")
             country = str(entry.get("country") or "")
             city = str(entry.get("city") or "")
-            if str(entry.get("proxy") or "").lower() == "yes":
+            pc_type = str(entry.get("type") or "").strip()
+            pc_type_lower = pc_type.lower()
+            op_name = (entry.get("operator") or {}).get("name") if isinstance(entry.get("operator"), dict) else ""
+            if str(entry.get("proxy") or "").lower() == "yes" and (
+                pc_type_lower not in _BENIGN_PROXYCHECK_TYPES or bool(op_name)
+            ):
                 is_vpn = True
-                pc_type = str(entry.get("type") or "VPN/Proxy")
-                conn_type = pc_type.upper()
-                op_name = (entry.get("operator") or {}).get("name") if isinstance(entry.get("operator"), dict) else ""
-                reasons.append(f"{pc_type} detected" + (f" ({op_name})" if op_name else ""))
-            kw_match = _matches_vpn_hosting_text(entry.get("provider"), entry.get("organisation"), entry.get("asn"))
+                conn_type = (pc_type or "VPN/PROXY").upper()
+                reasons.append(f"{pc_type or 'VPN/Proxy'} detected" + (f" ({op_name})" if op_name else ""))
+            kw_match = _matches_vpn_hosting_text(entry.get("provider"), entry.get("organisation"), op_name)
             if kw_match and not is_vpn:
-                is_hosting = True
-                conn_type = "HOSTING"
-                reasons.append(f"VPN/datacenter network ({kw_match})")
+                is_vpn = True
+                conn_type = "VPN"
+                reasons.append(f"VPN provider network ({kw_match})")
 
-    # 2. ip-api.com (proxy & hosting flags + geo)
+    # 2. ip-api.com (proxy flag + geo; ignore bare hosting flag to avoid blocking campus/ISP NATs)
     ipapi_data = _fetch_json(
         f"http://ip-api.com/json/{urllib.parse.quote(ip_str)}?fields=status,country,regionName,city,isp,org,as,asname,mobile,proxy,hosting",
         timeout=3.5,
@@ -191,18 +187,13 @@ def _query_providers(ip_str: str) -> dict:
             if conn_type == "RESIDENTIAL":
                 conn_type = "VPN/PROXY"
             reasons.append(f"Proxy/VPN flagged ({ipapi_data.get('isp') or 'anonymous proxy'})")
-        if ipapi_data.get("hosting") and not ipapi_data.get("mobile"):
-            is_hosting = True
-            if conn_type == "RESIDENTIAL":
-                conn_type = "HOSTING"
-            reasons.append(f"Datacenter/hosting IP ({ipapi_data.get('org') or ipapi_data.get('isp') or 'cloud'})")
         kw_match = _matches_vpn_hosting_text(ipapi_data.get("isp"), ipapi_data.get("org"), ipapi_data.get("as"))
-        if kw_match and not is_vpn and not is_hosting:
-            is_hosting = True
-            conn_type = "HOSTING"
-            reasons.append(f"Known VPN/cloud ASN ({kw_match})")
+        if kw_match and not is_vpn:
+            is_vpn = True
+            conn_type = "VPN"
+            reasons.append(f"Known VPN provider ASN ({kw_match})")
 
-    # 3. Optional IPinfo privacy lookup if token configured
+    # 3. Optional IPinfo privacy lookup if token configured (only VPN/Proxy/Tor, not hosting or iCloud relay)
     if IPINFO_TOKEN:
         ii_data = _fetch_json(
             f"https://ipinfo.io/{urllib.parse.quote(ip_str)}?token={urllib.parse.quote(IPINFO_TOKEN)}",
@@ -211,18 +202,13 @@ def _query_providers(ip_str: str) -> dict:
         if isinstance(ii_data, dict):
             responded = True
             privacy = ii_data.get("privacy") if isinstance(ii_data.get("privacy"), dict) else {}
-            if privacy.get("vpn") or privacy.get("proxy") or privacy.get("tor") or privacy.get("relay"):
+            if privacy.get("vpn") or privacy.get("proxy") or privacy.get("tor"):
                 is_vpn = True
                 if conn_type == "RESIDENTIAL":
-                    conn_type = "VPN"
-                reasons.append("IPinfo privacy/VPN match")
-            elif privacy.get("hosting"):
-                is_hosting = True
-                if conn_type == "RESIDENTIAL":
-                    conn_type = "HOSTING"
-                reasons.append("IPinfo hosting match")
+                    conn_type = "TOR" if privacy.get("tor") else "VPN"
+                reasons.append("IPinfo privacy VPN/Tor match")
 
-    blocked = bool(is_tor or is_vpn or is_hosting)
+    blocked = bool(is_tor or is_vpn)
     location = ", ".join(p for p in (city, country) if p) or "Unknown"
     return {
         "isVpn": blocked,
@@ -234,6 +220,7 @@ def _query_providers(ip_str: str) -> dict:
         "city": city,
         "location": location,
         "resolved": responded or is_tor,
+        "policyVersion": _VPN_POLICY_VERSION,
     }
 
 
@@ -248,9 +235,10 @@ def _check_public_ip_cached(ip_str: str) -> dict:
         db_doc = ip_reputation_cache_col.find_one({"ip": ip_str}, {"_id": 0})
         if db_doc and isinstance(db_doc.get("result"), dict):
             res = dict(db_doc["result"])
-            with _vpn_lock:
-                _mem_ip_cache[ip_str] = (now_mono, res)
-            return res
+            if res.get("policyVersion") == _VPN_POLICY_VERSION:
+                with _vpn_lock:
+                    _mem_ip_cache[ip_str] = (now_mono, res)
+                return res
     except Exception:
         pass
 
