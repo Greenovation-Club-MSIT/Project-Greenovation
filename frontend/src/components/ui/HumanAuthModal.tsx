@@ -47,6 +47,11 @@ interface HumanAuthModalProps {
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let turnstileScriptPromise: Promise<void> | null = null;
 
+export function preloadAuthScript(): void {
+  if (typeof window === 'undefined') return;
+  void loadAuthScript().catch(() => {});
+}
+
 function loadAuthScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window unavailable'));
   if (window.turnstile) return Promise.resolve();
@@ -231,7 +236,7 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
         const session = setFormSession(data.token, data.expiresAt, resolvedBase);
         window.setTimeout(() => {
           onAuthenticatedRef.current(session.token, session.expiresAt, session.apiBase);
-        }, 380);
+        }, 60);
       } catch (err: any) {
         setStatus('error');
         setError(err?.message || 'Unable to verify authentication.');
@@ -284,9 +289,13 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
         return;
       }
 
-      // Let modal backdrop fade settle so mobile Chrome measures non-zero stable iframe bounds
+      // Wait one animation frame so container layout is measured cleanly without unnecessary delay
       await new Promise<void>((resolve) => {
-        renderTimerRef.current = window.setTimeout(resolve, 120);
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => resolve());
+        } else {
+          renderTimerRef.current = window.setTimeout(resolve, 16);
+        }
       });
 
       if (ctrl.signal.aborted || !containerRef.current || !window.turnstile) return;

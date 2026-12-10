@@ -152,7 +152,7 @@ def fetch_live_json(url: str, fallback_host: str = "greenovationclubmsit.pages.d
 
 _live_cache_lock = threading.Lock()
 _live_collection_cache: dict[tuple[str, str], tuple[float, object]] = {}
-_LIVE_CACHE_TTL_SEC = 15.0
+_LIVE_CACHE_TTL_SEC = 60.0
 
 
 def _detect_target_from_request() -> str | None:
@@ -187,7 +187,7 @@ def _fetch_target_collection_cached(target: str, col_name: str, force_refresh: b
             if cached and (now - cached[0]) < _LIVE_CACHE_TTL_SEC:
                 return cached[1]
     base_url = DEPLOYMENT_TARGETS[target]["url"]
-    data = fetch_live_json(f"{base_url}/data/{file_name}?_t={int(time.time())}", timeout=6)
+    data = fetch_live_json(f"{base_url}/data/{file_name}?_t={int(time.time())}", timeout=3)
     with _live_cache_lock:
         _live_collection_cache[cache_key] = (now, data)
     return data

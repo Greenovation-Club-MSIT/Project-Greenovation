@@ -146,6 +146,11 @@
   <!-- Header -->
   <header>
     <div class="brand-group">
+      <button type="button" id="btn-hamburger-menu" class="hamburger-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer" onclick="toggleNavDrawer()">
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+      </button>
       <div class="brand-icon">
         <img src="/assets/favicon.png" alt="Greenovation" onerror="this.style.display='none'" />
       </div>
@@ -175,6 +180,11 @@
 
   <!-- Metrics Bar -->
   <div class="metrics-bar">
+    <div class="metric-card" onclick="switchTab('overview')">
+      <span class="metric-idx">00 // HOME</span>
+      <div class="metric-val" id="stat-ongoing">0</div>
+      <div class="metric-lbl">Ongoing / Live</div>
+    </div>
     <div class="metric-card" onclick="switchTab('events')">
       <span class="metric-idx">01 // OPS</span>
       <div class="metric-val" id="stat-events">0</div>
@@ -202,16 +212,30 @@
     </div>
   </div>
 
-  <!-- Navigation Tabs -->
-  <div class="nav-tabs">
-    <button class="tab-btn active" id="tab-btn-events" onclick="switchTab('events')">01 // Events & Ops</button>
-    <button class="tab-btn" id="tab-btn-members" onclick="switchTab('members')">02 // Team & Personnel</button>
-    <button class="tab-btn" id="tab-btn-achievements" onclick="switchTab('achievements')">03 // Achievements</button>
-    <button class="tab-btn" id="tab-btn-magazines" onclick="switchTab('magazines')">04 // Publications</button>
-    <button class="tab-btn" id="tab-btn-gallery" onclick="switchTab('gallery')">05 // Gallery Stream</button>
-    <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">06 // Site Protocol</button>
-    <button class="tab-btn" id="tab-btn-account" onclick="switchTab('account')">07 // Access Vault</button>
-  </div>
+  <!-- Slide-out Left Hamburger Navigation Drawer -->
+  <div id="nav-drawer-backdrop" class="nav-drawer-backdrop" onclick="closeNavDrawer()"></div>
+  <aside id="nav-drawer" class="nav-drawer" aria-label="Command Center Navigation" aria-hidden="true">
+    <div class="nav-drawer-header">
+      <div>
+        <div class="nav-drawer-kicker">// COMMAND MENU</div>
+        <div class="nav-drawer-heading">Sections</div>
+      </div>
+      <button type="button" class="btn-close" aria-label="Close navigation menu" onclick="closeNavDrawer()">&times;</button>
+    </div>
+    <nav class="nav-drawer-links">
+      <button class="tab-btn active" id="tab-btn-overview" onclick="switchTab('overview')">00 // Overview &amp; Home</button>
+      <button class="tab-btn" id="tab-btn-events" onclick="switchTab('events')">01 // Events &amp; Ops</button>
+      <button class="tab-btn" id="tab-btn-members" onclick="switchTab('members')">02 // Team &amp; Personnel</button>
+      <button class="tab-btn" id="tab-btn-achievements" onclick="switchTab('achievements')">03 // Achievements</button>
+      <button class="tab-btn" id="tab-btn-magazines" onclick="switchTab('magazines')">04 // Publications</button>
+      <button class="tab-btn" id="tab-btn-gallery" onclick="switchTab('gallery')">05 // Gallery Stream</button>
+      <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">06 // Site Protocol</button>
+      <button class="tab-btn" id="tab-btn-account" onclick="switchTab('account')">07 // Access Vault</button>
+    </nav>
+    <div class="nav-drawer-footer">
+      <div class="nav-drawer-env" id="drawer-env-status">ENV: PROD // READY</div>
+    </div>
+  </aside>
 
   <!-- Main View -->
   <main id="app-content"></main>

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import ipaddress
 import json
 import os
@@ -106,11 +107,8 @@ def _fetch_json(url: str, timeout: float = 3.5) -> dict | None:
     return None
 
 
-def _get_tor_exit_nodes() -> set[str]:
+def _refresh_tor_exit_nodes_sync() -> set[str]:
     now = time.time()
-    with _vpn_lock:
-        if _tor_cache["ips"] and (now - _tor_cache["fetched_at"] < _TOR_CACHE_TTL_SEC):
-            return _tor_cache["ips"]
     try:
         req = urllib.request.Request(
             "https://check.torproject.org/torbulkexitlist",
@@ -131,10 +129,52 @@ def _get_tor_exit_nodes() -> set[str]:
         return set(_tor_cache["ips"])
 
 
+def prewarm_tor_exit_nodes() -> None:
+    now = time.time()
+    with _vpn_lock:
+        if _tor_cache["ips"] and (now - _tor_cache["fetched_at"] < _TOR_CACHE_TTL_SEC):
+            return
+    threading.Thread(target=_refresh_tor_exit_nodes_sync, name="tor-exit-prewarm", daemon=True).start()
+
+
+def _get_tor_exit_nodes(non_blocking: bool = False) -> set[str]:
+    now = time.time()
+    with _vpn_lock:
+        if _tor_cache["ips"] and (now - _tor_cache["fetched_at"] < _TOR_CACHE_TTL_SEC):
+            return set(_tor_cache["ips"])
+        cached_ips = set(_tor_cache["ips"])
+    if non_blocking:
+        prewarm_tor_exit_nodes()
+        return cached_ips
+    return _refresh_tor_exit_nodes_sync()
+
+
+def _lookup_proxycheck(ip_str: str) -> dict | None:
+    pc_url = f"https://proxycheck.io/v2/{urllib.parse.quote(ip_str)}?vpn=1&asn=1"
+    if PROXYCHECK_API_KEY:
+        pc_url += f"&key={urllib.parse.quote(PROXYCHECK_API_KEY)}"
+    return _fetch_json(pc_url, timeout=1.8)
+
+
+def _lookup_ipapi(ip_str: str) -> dict | None:
+    return _fetch_json(
+        f"http://ip-api.com/json/{urllib.parse.quote(ip_str)}?fields=status,country,regionName,city,isp,org,as,asname,mobile,proxy,hosting",
+        timeout=1.8,
+    )
+
+
+def _lookup_ipinfo(ip_str: str) -> dict | None:
+    if not IPINFO_TOKEN:
+        return None
+    return _fetch_json(
+        f"https://ipinfo.io/{urllib.parse.quote(ip_str)}?token={urllib.parse.quote(IPINFO_TOKEN)}",
+        timeout=1.8,
+    )
+
+
 def _query_providers(ip_str: str) -> dict:
-    is_tor = ip_str in _get_tor_exit_nodes()
+    is_tor = ip_str in _get_tor_exit_nodes(non_blocking=True)
     is_vpn = False
-    is_hosting = False
     reasons: list[str] = []
     provider_name = ""
     conn_type = "TOR" if is_tor else "RESIDENTIAL"
@@ -145,11 +185,16 @@ def _query_providers(ip_str: str) -> dict:
     if is_tor:
         reasons.append("Tor exit node")
 
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        fut_pc = pool.submit(_lookup_proxycheck, ip_str)
+        fut_ipapi = pool.submit(_lookup_ipapi, ip_str)
+        fut_ipinfo = pool.submit(_lookup_ipinfo, ip_str) if IPINFO_TOKEN else None
+
+        pc_data = fut_pc.result()
+        ipapi_data = fut_ipapi.result()
+        ii_data = fut_ipinfo.result() if fut_ipinfo else None
+
     # 1. ProxyCheck.io (VPN / Proxy / Tor / Operator detection)
-    pc_url = f"https://proxycheck.io/v2/{urllib.parse.quote(ip_str)}?vpn=1&asn=1"
-    if PROXYCHECK_API_KEY:
-        pc_url += f"&key={urllib.parse.quote(PROXYCHECK_API_KEY)}"
-    pc_data = _fetch_json(pc_url, timeout=3.5)
     if isinstance(pc_data, dict) and pc_data.get("status") in ("ok", "warning"):
         entry = pc_data.get(ip_str)
         if isinstance(entry, dict):
@@ -173,10 +218,6 @@ def _query_providers(ip_str: str) -> dict:
                 reasons.append(f"VPN provider network ({kw_match})")
 
     # 2. ip-api.com (proxy flag + geo; ignore bare hosting flag to avoid blocking campus/ISP NATs)
-    ipapi_data = _fetch_json(
-        f"http://ip-api.com/json/{urllib.parse.quote(ip_str)}?fields=status,country,regionName,city,isp,org,as,asname,mobile,proxy,hosting",
-        timeout=3.5,
-    )
     if isinstance(ipapi_data, dict) and ipapi_data.get("status") == "success":
         responded = True
         provider_name = provider_name or str(ipapi_data.get("isp") or ipapi_data.get("org") or "")
@@ -194,19 +235,16 @@ def _query_providers(ip_str: str) -> dict:
             reasons.append(f"Known VPN provider ASN ({kw_match})")
 
     # 3. Optional IPinfo privacy lookup if token configured (only VPN/Proxy/Tor, not hosting or iCloud relay)
-    if IPINFO_TOKEN:
-        ii_data = _fetch_json(
-            f"https://ipinfo.io/{urllib.parse.quote(ip_str)}?token={urllib.parse.quote(IPINFO_TOKEN)}",
-            timeout=3.5,
-        )
-        if isinstance(ii_data, dict):
-            responded = True
-            privacy = ii_data.get("privacy") if isinstance(ii_data.get("privacy"), dict) else {}
-            if privacy.get("vpn") or privacy.get("proxy") or privacy.get("tor"):
-                is_vpn = True
-                if conn_type == "RESIDENTIAL":
-                    conn_type = "TOR" if privacy.get("tor") else "VPN"
-                reasons.append("IPinfo privacy VPN/Tor match")
+    if isinstance(ii_data, dict):
+        responded = True
+        country = country or str(ii_data.get("country") or "")
+        city = city or str(ii_data.get("city") or "")
+        privacy = ii_data.get("privacy") if isinstance(ii_data.get("privacy"), dict) else {}
+        if privacy.get("vpn") or privacy.get("proxy") or privacy.get("tor"):
+            is_vpn = True
+            if conn_type == "RESIDENTIAL":
+                conn_type = "TOR" if privacy.get("tor") else "VPN"
+            reasons.append("IPinfo privacy VPN/Tor match")
 
     blocked = bool(is_tor or is_vpn)
     location = ", ".join(p for p in (city, country) if p) or "Unknown"
@@ -333,5 +371,33 @@ def check_vpn_or_proxy(client_ip: str, headers=None) -> dict:
         "country": "",
         "city": "",
         "location": "Local",
+    }
+
+
+def lookup_ip_geo(client_ip: str, headers=None) -> dict:
+    hdrs = headers or {}
+    hdr_city = str(hdrs.get("CF-IPCity") or hdrs.get("X-Vercel-IP-City") or "").strip()
+    hdr_country = str(hdrs.get("CF-IPCountry") or hdrs.get("X-Country") or "").strip()
+
+    country = ""
+    city = ""
+    if is_public_ip(client_ip):
+        geo_res = _check_public_ip_cached(client_ip)
+        country = str(geo_res.get("country") or "").strip()
+        city = str(geo_res.get("city") or "").strip()
+    elif client_ip not in ("unknown", ""):
+        local_res = _check_local_dev_outbound_ip()
+        if local_res:
+            country = str(local_res.get("country") or "").strip()
+            city = str(local_res.get("city") or "").strip()
+
+    final_country = country or hdr_country or "Unknown"
+    final_city = city or hdr_city
+    location = ", ".join(p for p in (final_city, final_country) if p and p != "Unknown") or "Unknown"
+    return {
+        "ip": client_ip,
+        "country": final_country[:80],
+        "city": final_city[:80],
+        "location": location[:160],
     }
 

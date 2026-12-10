@@ -37,7 +37,7 @@ from ..form_auth import (
 )
 from ..security import check_rate_limit, error_response, get_client_ip, get_current_user, json_response, utc_now
 from ..sheets import append_submission_to_google_sheet, get_sheets_integration_status, is_google_sheet_url
-from ..vpn_check import check_vpn_or_proxy
+from ..vpn_check import check_vpn_or_proxy, lookup_ip_geo
 
 collections_bp = Blueprint("collections", __name__)
 
@@ -198,13 +198,19 @@ def _clean_answers_dict(raw_answers: dict) -> dict:
     return clean_answers
 
 
-def _resolve_request_location(raw_tz: str | None = None) -> str:
-    city = str(request.headers.get("CF-IPCity") or request.headers.get("X-Vercel-IP-City") or "").strip()
-    country = str(request.headers.get("CF-IPCountry") or request.headers.get("X-Country") or "").strip()
-    if city or country:
-        return ", ".join(p for p in (city, country) if p)[:160]
-    tz = str(raw_tz or "").strip()
-    return tz[:120] if tz else "Unknown"
+def _resolve_request_geo(client_ip: str, raw_tz: str | None = None) -> tuple[str, str]:
+    geo = lookup_ip_geo(client_ip, request.headers)
+    country = str(geo.get("country") or "Unknown").strip() or "Unknown"
+    location = str(geo.get("location") or "").strip()
+    if not location or location == "Unknown":
+        tz = str(raw_tz or "").strip()
+        if tz:
+            location = tz[:120]
+        elif country != "Unknown":
+            location = country
+        else:
+            location = "Unknown"
+    return location[:160], country[:80]
 
 
 def _record_form_submission(
@@ -225,7 +231,7 @@ def _record_form_submission(
     submitted_at = utc_now().isoformat()
     client_ip = get_client_ip()
     client_browser = str(browser or request.headers.get("User-Agent") or "Unknown").strip()[:250]
-    client_location = _resolve_request_location(timezone_str)
+    client_location, client_country = _resolve_request_geo(client_ip, timezone_str)
     origin_source = str(
         source or request.headers.get("Referer") or request.headers.get("Origin") or "direct"
     ).strip()[:300]
@@ -242,6 +248,7 @@ def _record_form_submission(
                     ordered_headers=ordered_headers,
                     metadata={
                         "ip": client_ip,
+                        "country": client_country,
                         "location": client_location,
                         "browser": client_browser,
                         "source": origin_source,
@@ -254,6 +261,7 @@ def _record_form_submission(
                         "scope": scope,
                         "submittedAt": submitted_at,
                         "ip": client_ip,
+                        "country": client_country,
                         "location": client_location,
                         "browser": client_browser,
                         "source": origin_source,
@@ -273,6 +281,7 @@ def _record_form_submission(
                     {
                         "submittedAt": submitted_at,
                         "ip": client_ip,
+                        "country": client_country,
                         "location": client_location,
                         "browser": client_browser,
                         "source": origin_source,
@@ -292,6 +301,7 @@ def _record_form_submission(
                     "scope": scope,
                     "submittedAt": submitted_at,
                     "ip": client_ip,
+                    "country": client_country,
                     "location": client_location,
                     "browser": client_browser,
                     "source": origin_source,
@@ -314,6 +324,7 @@ def _record_form_submission(
         "answers": clean_answers,
         "submittedAt": submitted_at,
         "ip": client_ip,
+        "country": client_country,
         "location": client_location,
         "browser": client_browser,
         "source": origin_source,

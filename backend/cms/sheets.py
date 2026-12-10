@@ -149,6 +149,7 @@ def append_submission_to_google_sheet(
     clean_url = str(sheet_url or "").strip()
     meta_info = metadata if isinstance(metadata, dict) else {}
     client_ip = str(meta_info.get("ip") or "")
+    country = str(meta_info.get("country") or "Unknown")
     location = str(meta_info.get("location") or "")
     browser = str(meta_info.get("browser") or "")
     source = str(meta_info.get("source") or "")
@@ -160,6 +161,7 @@ def append_submission_to_google_sheet(
             data=json.dumps({
                 "submittedAt": submitted_at,
                 "ip": client_ip,
+                "country": country,
                 "location": location,
                 "browser": browser,
                 "source": source,
@@ -203,8 +205,8 @@ def append_submission_to_google_sheet(
     )
     existing_headers = (row1.get("values") or [[]])[0] if row1.get("values") else []
 
-    headers = list(existing_headers) if existing_headers else ["Submitted At", "IP Address", "Location", "Browser", "Source"]
-    for sys_col in ("Submitted At", "IP Address", "Location", "Browser", "Source"):
+    headers = list(existing_headers) if existing_headers else ["Submitted At", "IP Address", "Country", "Location", "Browser", "Source"]
+    for sys_col in ("Submitted At", "IP Address", "Country", "Location", "Browser", "Source"):
         if sys_col not in headers:
             headers.append(sys_col)
     desired_cols = ordered_headers or list(answers.keys())
@@ -225,6 +227,8 @@ def append_submission_to_google_sheet(
             row_values.append(submitted_at)
         elif col == "IP Address":
             row_values.append(client_ip)
+        elif col == "Country":
+            row_values.append(country)
         elif col == "Location":
             row_values.append(location)
         elif col == "Browser":

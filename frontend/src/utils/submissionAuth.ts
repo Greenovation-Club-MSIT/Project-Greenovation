@@ -40,7 +40,8 @@ export async function resolvePreferredApiBase(): Promise<string> {
   if (configured) return configured;
   if (
     typeof window === 'undefined' ||
-    ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+    window.location.protocol === 'https:'
   ) {
     return '';
   }

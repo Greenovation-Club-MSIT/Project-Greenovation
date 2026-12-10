@@ -787,6 +787,7 @@ export async function onRequest(context) {
             body: JSON.stringify({
               submittedAt: new Date().toISOString(),
               ip: clientIp,
+              country: String(request.cf?.country || "Unknown"),
               location: cfLocation || body.timezone || "Unknown",
               browser: body.browser || userAgent || "Unknown",
               source: body.source || request.headers.get("Referer") || url.origin,

@@ -7,6 +7,7 @@ from .db import init_database
 from .keep_alive import start_keep_alive
 from .routes import register_blueprints
 from .security import check_rate_limit, error_response, get_client_ip, resolve_cors_origin
+from .vpn_check import prewarm_tor_exit_nodes
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/avif", ".avif")
@@ -84,5 +85,6 @@ def create_app() -> Flask:
 
     register_blueprints(app)
     start_keep_alive()
+    prewarm_tor_exit_nodes()
     return app
 

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 from datetime import timezone
 
@@ -160,19 +161,6 @@ def form_auth_verify():
         if not policy.get("isOpen"):
             return error_response(403, "This form is currently closed.")
 
-    if policy.get("blockVpn"):
-        vpn_res = check_vpn_or_proxy(client_ip, request.headers)
-        if vpn_res.get("isVpn"):
-            return json_response(
-                403,
-                {
-                    "error": "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
-                    "code": "VPN_BLOCKED",
-                    "detail": vpn_res.get("reason", ""),
-                    "status": 403,
-                },
-            )
-
     if policy.get("oneSubmissionPerIp") and has_ip_submitted(scope, client_ip):
         return json_response(
             409,
@@ -184,14 +172,35 @@ def form_auth_verify():
         )
 
     honeypot = str(body.get("honeypot") or body.get("website") or body.get("fax") or "").strip()
-    status_code, payload = verify_form_challenge(
-        challenge_id=str(body.get("challengeId") or ""),
-        turnstile_token=str(body.get("turnstileToken") or ""),
-        honeypot=honeypot,
-        telemetry=body.get("telemetry"),
-        client_ip=client_ip,
-        user_agent=user_agent,
-    )
+    verify_kwargs = {
+        "challenge_id": str(body.get("challengeId") or ""),
+        "turnstile_token": str(body.get("turnstileToken") or ""),
+        "honeypot": honeypot,
+        "telemetry": body.get("telemetry"),
+        "client_ip": client_ip,
+        "user_agent": user_agent,
+    }
+
+    if policy.get("blockVpn"):
+        headers_snapshot = dict(request.headers)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            vpn_fut = pool.submit(check_vpn_or_proxy, client_ip, headers_snapshot)
+            verify_fut = pool.submit(verify_form_challenge, **verify_kwargs)
+            vpn_res = vpn_fut.result()
+            if vpn_res.get("isVpn"):
+                return json_response(
+                    403,
+                    {
+                        "error": "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
+                        "code": "VPN_BLOCKED",
+                        "detail": vpn_res.get("reason", ""),
+                        "status": 403,
+                    },
+                )
+            status_code, payload = verify_fut.result()
+    else:
+        status_code, payload = verify_form_challenge(**verify_kwargs)
+
     if status_code >= 400:
         payload["status"] = status_code
     return json_response(status_code, payload)
