@@ -551,11 +551,53 @@
       }
     }
 
+    const TAB_DISPLAY_NAMES = {
+      overview: "00 // Command Overview",
+      events: "01 // Events & Ops",
+      members: "02 // Team & Personnel",
+      achievements: "03 // Achievements",
+      magazines: "04 // Publications",
+      gallery: "05 // Gallery Stream",
+      settings: "06 // Site Protocol",
+      account: "07 // Access Vault",
+    };
+
+    function showTabLoadingAnimation(tab) {
+      const box = document.getElementById("app-content");
+      if (!box) return;
+      box.classList.remove("tab-anim-enter");
+      const label = TAB_DISPLAY_NAMES[tab] || tab.toUpperCase();
+      box.innerHTML = `
+        <div class="tab-loading-shell">
+          <div class="tab-loading-banner">
+            <span class="tab-loading-spinner" aria-hidden="true"></span>
+            <span>Loading ${escapeHtml(label)}...</span>
+          </div>
+          <div class="tab-skeleton-grid">
+            <div class="tab-skeleton-card"></div>
+            <div class="tab-skeleton-card" style="animation-delay:0.15s;"></div>
+            <div class="tab-skeleton-card" style="animation-delay:0.3s;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerTabRevealAnimation() {
+      const box = document.getElementById("app-content");
+      if (!box) return;
+      box.classList.remove("tab-anim-enter");
+      void box.offsetWidth;
+      box.classList.add("tab-anim-enter");
+    }
+
     async function loadCollection(name) {
       try {
         const res = await apiRequest(`/api/${name}`);
         collectionData[name] = Array.isArray(res) ? res : (res[name] || []);
-        renderCurrentTab();
+        if (currentTab === name) {
+          renderCurrentTab();
+          triggerTabRevealAnimation();
+        }
       } catch (err) {
         showToast("Error loading " + name + ": " + err.message);
       }
@@ -619,6 +661,8 @@
       const btn = document.getElementById(`tab-btn-${tab}`);
       if (btn) btn.classList.add("active");
 
+      showTabLoadingAnimation(tab);
+
       if (tab === "overview") renderOverviewView();
       else if (tab === "settings") renderSettingsView();
       else if (tab === "account") renderAccountView();
@@ -627,12 +671,6 @@
 
     async function renderOverviewView() {
       const box = document.getElementById("app-content");
-      box.innerHTML = `
-        <div class="section-hud-header">
-          <div><div class="section-hud-num">00 // COMMAND OVERVIEW</div><h2 class="section-hud-title">Operations Briefing</h2></div>
-        </div>
-        <div style="padding:1.5rem; font-family:var(--font-mono); font-size:0.78rem; color:var(--text-muted);">Compiling live telemetry &amp; active operations...</div>
-      `;
 
       let eventsList = collectionData.events || [];
       let membersList = collectionData.members || [];
@@ -799,7 +837,9 @@
           </section>
         </div>
       `;
+      if (currentTab !== "overview") return;
       syncBusyUi();
+      triggerTabRevealAnimation();
     }
 
     function renderCurrentTab() {
@@ -2042,6 +2082,7 @@
         renderFormBuilderList("intake");
         loadSheetsHint("intake-sheets-hint");
         syncBusyUi();
+        if (currentTab === "settings") triggerTabRevealAnimation();
       } catch (err) {
         showToast("Failed to load settings: " + err.message);
       }
@@ -2189,6 +2230,7 @@
             ${usersHtml}
           </div>`;
         syncBusyUi();
+        if (currentTab === "account") triggerTabRevealAnimation();
       } catch (err) {
         showToast("Failed to load account vault: " + err.message);
       }
