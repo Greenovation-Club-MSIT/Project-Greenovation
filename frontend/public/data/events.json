@@ -91,7 +91,7 @@
     "formConfig": {
       "heading": "Test Event",
       "notice": "Testing",
-      "oneSubmissionPerIp": false,
+      "oneSubmissionPerIp": true,
       "blockVpn": true,
       "formFields": [
         {
