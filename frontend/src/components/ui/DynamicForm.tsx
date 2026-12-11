@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Check, CheckCircle, Lock, RefreshCw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle, Lock, RefreshCw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { FormField } from '../../types';
 import {
   clearLocalFormSession,
@@ -23,10 +24,13 @@ interface DynamicFormProps {
   disabled?: boolean;
   oneSubmissionPerIp?: boolean;
   blockVpn?: boolean;
+  registerLabel?: string;
   submitLabel?: string;
   successTitle?: string;
   successMessage?: string;
   showHeader?: boolean;
+  backTo?: string;
+  backLabel?: string;
 }
 
 const getMaxSelections = (field: FormField): number | null => {
@@ -49,10 +53,13 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   disabled = false,
   oneSubmissionPerIp = false,
   blockVpn = false,
+  registerLabel = 'Initialize Registration',
   submitLabel = 'Transmit Application',
   successTitle = 'Registration Transmitted',
   successMessage = 'Your response has been recorded successfully.',
   showHeader = true,
+  backTo = '/events',
+  backLabel = 'Back to Event',
 }) => {
   const [formState, setFormState] = useState<'idle' | 'submitting' | 'success'>('idle');
   const [submitError, setSubmitError] = useState('');
@@ -63,6 +70,15 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   const [serverOnePerIp, setServerOnePerIp] = useState(false);
   const [vpnBlockedReason, setVpnBlockedReason] = useState('');
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const thankYouRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (formState === 'success' && thankYouRef.current) {
+      window.requestAnimationFrame(() => {
+        thankYouRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+  }, [formState]);
 
   const { session, remainingSeconds } = useFormSession();
 
@@ -513,9 +529,10 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     return (
       <>
         <motion.div
+          ref={thankYouRef}
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="text-center py-10"
+          className="text-center py-10 scroll-mt-28"
         >
           <div className="bg-valo-green/20 w-20 h-20 flex items-center justify-center rounded-full mx-auto mb-6 animate-pulse">
             <CheckCircle size={40} className="text-valo-green" />
@@ -527,15 +544,24 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
             {successMessage}
             {!singlePerIp && ' Would you like to submit another response?'}
           </p>
-          {!singlePerIp && (
-            <ValoButton
-              type="button"
-              onClick={() => setAuthModalOpen(true)}
-              data-tooltip="Submit Another Response"
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link
+              to={backTo}
+              className="inline-flex items-center gap-2 px-6 py-3.5 border border-valo-green/50 bg-[#08100d] text-valo-green hover:bg-valo-green/10 font-display font-bold uppercase tracking-widest text-xs clip-path-valo transition-all"
             >
-              Submit Another Response
-            </ValoButton>
-          )}
+              <ArrowLeft size={15} />
+              <span>{backLabel}</span>
+            </Link>
+            {!singlePerIp && (
+              <ValoButton
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                data-tooltip="Submit Another Response"
+              >
+                Submit Another Response
+              </ValoButton>
+            )}
+          </div>
         </motion.div>
         {authModalElement}
       </>
@@ -621,10 +647,11 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
 
             <ValoButton
               type="button"
+              data-register-cta="true"
               onClick={() => setAuthModalOpen(true)}
               disabled={alreadySubmitted}
             >
-              <span>Initialize Registration</span>
+              <span>{registerLabel}</span>
               <ShieldCheck size={17} className="ml-1" />
             </ValoButton>
           </div>

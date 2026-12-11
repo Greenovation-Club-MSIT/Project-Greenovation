@@ -1042,6 +1042,46 @@ def collection_crud(collection_name: str, item_id: str | None = None):
         payload["tenure"] = {"startDate": start_s, "endDate": end_s}
         return None
 
+    def _normalize_magazine_year(payload: dict, existing: dict | None = None, is_create: bool = False) -> str | None:
+        if collection_name != "magazines":
+            return None
+        if "academicYearStart" in payload or "academicYearEnd" in payload:
+            s_val = str(payload.pop("academicYearStart", "") or "").strip()
+            e_val = str(payload.pop("academicYearEnd", "") or "").strip()
+            payload["year"] = {"startDate": s_val or "2025-06-01", "endDate": e_val or "2026-06-30"}
+
+        yr = payload.get("year")
+        if yr is None:
+            if is_create:
+                payload["year"] = {"startDate": "2025-06-01", "endDate": "2026-06-30"}
+            return None
+
+        if isinstance(yr, str):
+            years = re.findall(r"\d{4}", yr)
+            if len(years) >= 2:
+                yr = {"startDate": f"{years[0]}-06-01", "endDate": f"{years[1]}-06-30"}
+            elif len(years) == 1:
+                yr = {"startDate": f"{years[0]}-06-01", "endDate": f"{int(years[0]) + 1}-06-30"}
+            else:
+                return 'Invalid "year" string. Provide { "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD" }.'
+            payload["year"] = yr
+
+        if not isinstance(yr, dict):
+            return '"year" must be an object with "startDate" and "endDate" (YYYY-MM-DD).'
+
+        start_s = str(yr.get("startDate") or "").strip()
+        end_s = str(yr.get("endDate") or "").strip()
+        try:
+            start_dt = datetime.strptime(start_s, "%Y-%m-%d").date()
+            end_dt = datetime.strptime(end_s, "%Y-%m-%d").date()
+        except ValueError:
+            return 'Invalid academic year date format. Use "YYYY-MM-DD" for startDate and endDate.'
+        if end_dt < start_dt:
+            return "Academic year endDate cannot be earlier than startDate."
+
+        payload["year"] = {"startDate": start_s, "endDate": end_s}
+        return None
+
     if request.method == "POST":
         try:
             body = request.get_json(force=True, silent=False) or {}
@@ -1064,7 +1104,11 @@ def collection_crud(collection_name: str, item_id: str | None = None):
                         if ts_field in body and body[ts_field] not in (None, ""):
                             body[ts_field] = int(float(body[ts_field]))
                     body["hasForm"] = bool(body.get("hasForm"))
+                    body["registerButtonLabel"] = str(body.get("registerButtonLabel") or "")[:80]
+                    body["redirectUrl"] = str(body.get("redirectUrl") or "")[:500] if not body["hasForm"] else ""
                     raw_fc = body.get("formConfig") if isinstance(body.get("formConfig"), dict) else {}
+                    if body["registerButtonLabel"] and not raw_fc.get("registerButtonLabel"):
+                        raw_fc = {**raw_fc, "registerButtonLabel": body["registerButtonLabel"]}
                     sheet_url_val = str(raw_fc.get("sheetUrl") or raw_fc.get("submitUrl") or "").strip()
                     if body["hasForm"]:
                         body["formConfig"] = _sanitize_form_config(raw_fc, f"{body.get('title') or 'Event'} Registration")
@@ -1073,6 +1117,9 @@ def collection_crud(collection_name: str, item_id: str | None = None):
                 tenure_err = _normalize_member_tenure(body, is_create=True)
                 if tenure_err:
                     return error_response(400, tenure_err)
+                year_err = _normalize_magazine_year(body, is_create=True)
+                if year_err:
+                    return error_response(400, year_err)
                 raw_id = body.get("id")
                 clean_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(raw_id)) if raw_id else f"{collection_name[0]}_{int(time.time() * 1000)}"
                 if collection_name == "events" and body.get("hasForm"):
@@ -1117,6 +1164,12 @@ def collection_crud(collection_name: str, item_id: str | None = None):
                             body[ts_field] = int(float(body[ts_field]))
                     if "hasForm" in body:
                         body["hasForm"] = bool(body["hasForm"])
+                    if "registerButtonLabel" in body:
+                        body["registerButtonLabel"] = str(body.get("registerButtonLabel") or "")[:80]
+                    if "redirectUrl" in body:
+                        body["redirectUrl"] = str(body.get("redirectUrl") or "")[:500]
+                    if body.get("hasForm"):
+                        body["redirectUrl"] = ""
                     if "formConfig" in body and isinstance(body["formConfig"], dict):
                         _save_form_destination(f"events:{item_id}", str(body["formConfig"].get("sheetUrl") or body["formConfig"].get("submitUrl") or ""))
                         body["formConfig"] = _sanitize_form_config(body["formConfig"], f"{body.get('title') or items[idx].get('title') or 'Event'} Registration")
@@ -1124,6 +1177,9 @@ def collection_crud(collection_name: str, item_id: str | None = None):
                 tenure_err = _normalize_member_tenure(body, existing=merged_existing, is_create=False)
                 if tenure_err:
                     return error_response(400, tenure_err)
+                year_err = _normalize_magazine_year(body, existing=merged_existing, is_create=False)
+                if year_err:
+                    return error_response(400, year_err)
                 items[idx] = {**merged_existing, **body, "id": item_id}
 
             updated_payload = items if is_bare_array else {**current_data, list_key: items}

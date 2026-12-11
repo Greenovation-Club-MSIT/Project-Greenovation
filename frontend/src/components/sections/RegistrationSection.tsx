@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ExternalLink, ShieldCheck, UserPlus } from 'lucide-react';
 import { FormField } from '../../types';
 import { useSiteConfig } from '../../utils/siteConfig';
-import { formatRemainingDuration, getStoredFormSession, useFormSession } from '../../utils/submissionAuth';
+import {
+  formatRemainingDuration,
+  getStoredFormSession,
+  shouldAutoScrollOnDirectRegistrationRoute,
+  useFormSession,
+} from '../../utils/submissionAuth';
 import { DynamicForm } from '../ui/DynamicForm';
 import { FormResultsViewer } from '../ui/FormResultsViewer';
 import { HumanAuthModal } from '../ui/HumanAuthModal';
@@ -18,6 +24,7 @@ const FALLBACK_OPEN_FIELDS: FormField[] = [
 ];
 
 export const RegistrationSection: React.FC = () => {
+  const { pathname } = useLocation();
   const { recruitment } = useSiteConfig();
   const { session, remainingSeconds } = useFormSession();
   const [extAuthOpen, setExtAuthOpen] = useState(false);
@@ -26,6 +33,16 @@ export const RegistrationSection: React.FC = () => {
   const showEndedResults = !isOpen && Boolean(recruitment.showResultsAfterEnd);
   const fields = recruitment.formFields && recruitment.formFields.length > 0 ? recruitment.formFields : FALLBACK_OPEN_FIELDS;
   const useExternalOnly = isOpen && Boolean(recruitment.applyLink?.trim());
+
+  useEffect(() => {
+    if (!isOpen || !pathname.startsWith('/register')) return;
+    if (!shouldAutoScrollOnDirectRegistrationRoute(pathname)) return;
+    const tid = window.setTimeout(() => {
+      const target = document.querySelector('[data-register-cta="true"]') as HTMLElement | null;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => window.clearTimeout(tid);
+  }, [isOpen, pathname]);
 
   const handleExternalClick = (e: React.MouseEvent) => {
     const active = getStoredFormSession();
@@ -94,6 +111,7 @@ export const RegistrationSection: React.FC = () => {
                     href={recruitment.applyLink}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-register-cta="true"
                     onClick={handleExternalClick}
                     className="inline-flex items-center gap-2 px-8 py-4 bg-valo-green text-valo-bg font-display font-bold uppercase tracking-widest text-sm clip-path-valo hover:brightness-110 transition-all"
                   >
@@ -102,7 +120,7 @@ export const RegistrationSection: React.FC = () => {
                   </a>
                 </div>
               ) : (
-                <ValoButton onClick={() => setExtAuthOpen(true)}>
+                <ValoButton data-register-cta="true" onClick={() => setExtAuthOpen(true)}>
                   <span>{recruitment.registerButtonLabel?.trim() || 'Initialize Registration'}</span>
                   <ExternalLink size={16} />
                 </ValoButton>
@@ -131,6 +149,7 @@ export const RegistrationSection: React.FC = () => {
                 notice={isOpen ? recruitment.openNotice : undefined}
                 oneSubmissionPerIp={Boolean(recruitment.oneSubmissionPerIp)}
                 blockVpn={Boolean(recruitment.blockVpn)}
+                registerLabel={recruitment.registerButtonLabel?.trim() || 'Initialize Registration'}
                 submitLabel={recruitment.submitButtonLabel?.trim() || undefined}
                 disabled={!isOpen}
                 showHeader={isOpen}

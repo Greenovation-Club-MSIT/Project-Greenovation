@@ -40,6 +40,8 @@ export interface Event {
   image: string;
   longDescription: string;
   hasForm?: boolean;
+  registerButtonLabel?: string;
+  redirectUrl?: string;
   formConfig?: EventFormConfig;
 }
 
@@ -85,7 +87,7 @@ export interface Magazine {
   id: string;
   title: string;
   edition: string;
-  year: string;
+  year: string | { startDate: string; endDate: string };
   coverImage: string;
   pdfUrl: string;
   description?: string;

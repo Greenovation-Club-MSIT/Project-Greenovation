@@ -479,11 +479,21 @@ export const EventsSection: React.FC = () => {
                         </div>
                       </div>
 
-                      {selectedCat !== 'past' && selectedEvent.hasForm && (
+                      {selectedCat !== 'past' && (selectedEvent.hasForm || Boolean(selectedEvent.redirectUrl?.trim())) && (
                         <ValoButton
                           className="w-full"
                           onClick={() => {
                             valoAudio.playClick();
+                            if (!selectedEvent.hasForm && selectedEvent.redirectUrl?.trim()) {
+                              const dest = selectedEvent.redirectUrl.trim();
+                              setSelectedEvent(null);
+                              if (/^https?:\/\//i.test(dest)) {
+                                window.open(dest, '_blank', 'noopener,noreferrer');
+                              } else {
+                                navigate(dest.startsWith('/') ? dest : `/${dest}`);
+                              }
+                              return;
+                            }
                             const targetId = encodeURIComponent(selectedEvent.id);
                             if (getStoredFormSession()) {
                               setSelectedEvent(null);
@@ -493,7 +503,7 @@ export const EventsSection: React.FC = () => {
                             }
                           }}
                         >
-                          {selectedEvent.formConfig?.registerButtonLabel?.trim() || 'Initialize Registration'}
+                          {selectedEvent.registerButtonLabel?.trim() || selectedEvent.formConfig?.registerButtonLabel?.trim() || 'Initialize Registration'}
                         </ValoButton>
                       )}
 

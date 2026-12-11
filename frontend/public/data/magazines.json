@@ -3,7 +3,10 @@
     "id": "mag-2023-2024",
     "title": "Greenovation Annual Report",
     "edition": "Vol. I: Genesis of Eco-Action",
-    "year": "2023-2024",
+    "year": {
+      "startDate": "2023-06-01",
+      "endDate": "2024-06-30"
+    },
     "coverImage": "/images/publications/annual_report_2023_2024_cover.jpg",
     "pdfUrl": "/pdfs/ANNUAL REPORT OF GREENOVATION CLUB ( 2023-2024).pdf",
     "description": "The official annual report chronicling the inception of Greenovation Club, initial campus drives, and environmental roadmaps."

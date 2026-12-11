@@ -332,7 +332,9 @@ export const GallerySection: React.FC = () => {
         {/* Badge */}
         <div className="absolute top-4 left-4 bg-valo-bg/90 backdrop-blur-md px-3 py-1 border border-valo-green/40 clip-path-valo z-20">
           <span className="font-mono text-xs uppercase tracking-widest text-valo-green font-bold">
-            {mag.year}
+            {typeof mag.year === 'object' && mag.year
+              ? `${String(mag.year.startDate || '').slice(0, 4)}-${String(mag.year.endDate || '').slice(0, 4)}`
+              : mag.year}
           </span>
         </div>
 
@@ -522,7 +524,12 @@ export const GallerySection: React.FC = () => {
                   <BookOpen size={20} className="text-valo-green" />
                   <div>
                     <h4 className="font-display font-bold uppercase tracking-wider text-base md:text-lg text-white">
-                      {selectedMagazine.title} — <span className="text-valo-green">{selectedMagazine.year}</span>
+                      {selectedMagazine.title} —{' '}
+                      <span className="text-valo-green">
+                        {typeof selectedMagazine.year === 'object' && selectedMagazine.year
+                          ? `${String(selectedMagazine.year.startDate || '').slice(0, 4)}-${String(selectedMagazine.year.endDate || '').slice(0, 4)}`
+                          : selectedMagazine.year}
+                      </span>
                     </h4>
                     <span className="font-mono text-[10px] text-white/50 uppercase tracking-widest block">
                       {selectedMagazine.edition}
