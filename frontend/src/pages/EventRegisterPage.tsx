@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, MapPin } from 'lucide-react';
 import { Event } from '../types';
 import { fetchCollectionData, getTrustedNowMs } from '../utils/api';
+import { shouldAutoScrollOnDirectRegistrationRoute } from '../utils/submissionAuth';
 import { CloudImage } from '../components/ui/CloudImage';
 import { DynamicForm } from '../components/ui/DynamicForm';
 import { FormResultsViewer } from '../components/ui/FormResultsViewer';
@@ -13,6 +14,7 @@ const toMilliseconds = (timestamp: number): number =>
 
 export const EventRegisterPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
+  const { pathname } = useLocation();
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,6 +34,16 @@ export const EventRegisterPage: React.FC = () => {
   const isPast = event ? getTrustedNowMs() > toMilliseconds(event.endTime) : false;
   const formAvailable = Boolean(event && event.hasForm && !isPast);
   const showEndedResults = Boolean(event && event.hasForm && isPast && event.formConfig?.showResultsAfterEnd);
+
+  useEffect(() => {
+    if (loading || !formAvailable) return;
+    if (!shouldAutoScrollOnDirectRegistrationRoute(pathname)) return;
+    const tid = window.setTimeout(() => {
+      const target = document.querySelector('[data-register-cta="true"]') as HTMLElement | null;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => window.clearTimeout(tid);
+  }, [loading, formAvailable, pathname]);
 
   return (
     <div className="pt-20 lg:pt-24 min-h-screen pb-24">
@@ -125,6 +137,7 @@ export const EventRegisterPage: React.FC = () => {
                 notice={event.formConfig?.notice}
                 oneSubmissionPerIp={Boolean(event.formConfig?.oneSubmissionPerIp)}
                 blockVpn={Boolean(event.formConfig?.blockVpn)}
+                registerLabel={event.registerButtonLabel?.trim() || event.formConfig?.registerButtonLabel?.trim() || 'Initialize Registration'}
                 submitLabel={event.formConfig?.submitButtonLabel?.trim() || 'Complete Registration'}
                 successTitle="Registration Confirmed"
                 successMessage={`Your registration for ${event.title} has been submitted.`}

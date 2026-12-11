@@ -16,6 +16,21 @@ let expiryTimerId: number | null = null;
 const terminatedTokens = new Set<string>();
 const listeners = new Set<(session: FormAuthSession | null) => void>();
 
+const INITIAL_LANDING_PATH =
+  typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '';
+let directScrollConsumed = false;
+
+export function shouldAutoScrollOnDirectRegistrationRoute(currentPathname: string): boolean {
+  if (typeof window === 'undefined' || directScrollConsumed) return false;
+  const cleanCurrent = currentPathname.replace(/\/+$/, '') || '/';
+  const idx = window.history.state && typeof window.history.state.idx === 'number' ? window.history.state.idx : 0;
+  if (cleanCurrent === INITIAL_LANDING_PATH && idx === 0) {
+    directScrollConsumed = true;
+    return true;
+  }
+  return false;
+}
+
 export function getConfiguredBackendBase(): string {
   return (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
 }

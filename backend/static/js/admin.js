@@ -551,11 +551,53 @@
       }
     }
 
+    const TAB_DISPLAY_NAMES = {
+      overview: "00 // Command Overview",
+      events: "01 // Events & Ops",
+      members: "02 // Team & Personnel",
+      achievements: "03 // Achievements",
+      magazines: "04 // Publications",
+      gallery: "05 // Gallery Stream",
+      settings: "06 // Site Protocol",
+      account: "07 // Access Vault",
+    };
+
+    function showTabLoadingAnimation(tab) {
+      const box = document.getElementById("app-content");
+      if (!box) return;
+      box.classList.remove("tab-anim-enter");
+      const label = TAB_DISPLAY_NAMES[tab] || tab.toUpperCase();
+      box.innerHTML = `
+        <div class="tab-loading-shell">
+          <div class="tab-loading-banner">
+            <span class="tab-loading-spinner" aria-hidden="true"></span>
+            <span>Loading ${escapeHtml(label)}...</span>
+          </div>
+          <div class="tab-skeleton-grid">
+            <div class="tab-skeleton-card"></div>
+            <div class="tab-skeleton-card" style="animation-delay:0.15s;"></div>
+            <div class="tab-skeleton-card" style="animation-delay:0.3s;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerTabRevealAnimation() {
+      const box = document.getElementById("app-content");
+      if (!box) return;
+      box.classList.remove("tab-anim-enter");
+      void box.offsetWidth;
+      box.classList.add("tab-anim-enter");
+    }
+
     async function loadCollection(name) {
       try {
         const res = await apiRequest(`/api/${name}`);
         collectionData[name] = Array.isArray(res) ? res : (res[name] || []);
-        renderCurrentTab();
+        if (currentTab === name) {
+          renderCurrentTab();
+          triggerTabRevealAnimation();
+        }
       } catch (err) {
         showToast("Error loading " + name + ": " + err.message);
       }
@@ -619,6 +661,8 @@
       const btn = document.getElementById(`tab-btn-${tab}`);
       if (btn) btn.classList.add("active");
 
+      showTabLoadingAnimation(tab);
+
       if (tab === "overview") renderOverviewView();
       else if (tab === "settings") renderSettingsView();
       else if (tab === "account") renderAccountView();
@@ -627,12 +671,6 @@
 
     async function renderOverviewView() {
       const box = document.getElementById("app-content");
-      box.innerHTML = `
-        <div class="section-hud-header">
-          <div><div class="section-hud-num">00 // COMMAND OVERVIEW</div><h2 class="section-hud-title">Operations Briefing</h2></div>
-        </div>
-        <div style="padding:1.5rem; font-family:var(--font-mono); font-size:0.78rem; color:var(--text-muted);">Compiling live telemetry &amp; active operations...</div>
-      `;
 
       let eventsList = collectionData.events || [];
       let membersList = collectionData.members || [];
@@ -799,7 +837,9 @@
           </section>
         </div>
       `;
+      if (currentTab !== "overview") return;
       syncBusyUi();
+      triggerTabRevealAnimation();
     }
 
     function renderCurrentTab() {
@@ -945,6 +985,17 @@
         </div>`;
     }
 
+    function formatAcademicYear(yr) {
+      if (!yr) return '';
+      if (typeof yr === 'object') {
+        const s = String(yr.startDate || '').slice(0, 4);
+        const e = String(yr.endDate || '').slice(0, 4);
+        if (s && e) return `${s}-${e}`;
+        return yr.startDate || yr.endDate || '';
+      }
+      return String(yr);
+    }
+
     // 4. Magazines View
     function renderMagazinesView() {
       const items = (collectionData.magazines || []).filter(item =>
@@ -965,7 +1016,7 @@
           ${items.map(m => `
             <div class="item-card">
               <img src="${sanitizeUrl(m.coverImage, '/images/gallery/gallery-11.jpeg')}" class="card-thumb" onerror="this.src='/images/gallery/gallery-11.jpeg'" />
-              <div class="card-tag">// ${escapeHtml(m.year)} • ${escapeHtml(m.edition)}</div>
+              <div class="card-tag">// ${escapeHtml(formatAcademicYear(m.year))} • ${escapeHtml(m.edition)}</div>
               <h3 class="card-title">${escapeHtml(m.title)}</h3>
               <p class="card-meta">${escapeHtml(m.description || 'Official club report volume.')}</p>
               <div class="card-footer">
@@ -1367,6 +1418,8 @@
     function toggleEventFormBuilder(enabled) {
       const box = document.getElementById("event-form-builder-fields");
       if (box) box.style.display = enabled ? "block" : "none";
+      const redirectWrap = document.getElementById("event-redirect-link-wrap");
+      if (redirectWrap) redirectWrap.style.display = enabled ? "none" : "block";
       if (enabled && formBuilders.event.length === 0) {
         formBuilders.event = DEFAULT_EVENT_FIELDS.map(f => ({ ...f, options: [...(f.options || [])] }));
         renderFormBuilderList("event");
@@ -2029,6 +2082,7 @@
         renderFormBuilderList("intake");
         loadSheetsHint("intake-sheets-hint");
         syncBusyUi();
+        if (currentTab === "settings") triggerTabRevealAnimation();
       } catch (err) {
         showToast("Failed to load settings: " + err.message);
       }
@@ -2176,6 +2230,7 @@
             ${usersHtml}
           </div>`;
         syncBusyUi();
+        if (currentTab === "account") triggerTabRevealAnimation();
       } catch (err) {
         showToast("Failed to load account vault: " + err.message);
       }
@@ -2323,21 +2378,22 @@
           <div class="form-group"><label class="form-label">Full Dossier Description</label><textarea name="longDescription" class="form-control" style="min-height:110px;">${escapeHtml(data.longDescription||'')}</textarea></div>
 
           <div style="margin-top:1.15rem; padding:1rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.28);">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.85rem;">
+              <div class="form-group" style="margin-bottom:0;"><label class="form-label">Registration Button</label><input id="event-form-register-btn" name="registerButtonLabel" class="form-control" value="${escapeHtml(data.registerButtonLabel || evCfg.registerButtonLabel || '')}" placeholder="Initialize Registration" /></div>
+              <div id="event-redirect-link-wrap" class="form-group" style="display:${evHasForm ? 'none' : 'block'}; margin-bottom:0;"><label class="form-label">Redirect Link</label><input id="event-redirect-link" name="redirectUrl" class="form-control" value="${escapeHtml(data.redirectUrl || '')}" placeholder="https://forms.gle/... or /register" /></div>
+            </div>
             <label style="display:flex; align-items:center; gap:0.75rem; cursor:pointer;">
               <input type="checkbox" id="event-has-form" ${evHasForm ? 'checked' : ''} onchange="toggleEventFormBuilder(this.checked)" style="width:18px; height:18px; accent-color:var(--valo-green);" />
               <div>
                 <div style="font-weight:700; font-size:0.88rem; text-transform:uppercase; color:#fff;">Make Registration / Poll Form</div>
-                <div style="font-size:0.74rem; color:var(--text-muted);">Participants can open this form by clicking "Initialize Registration" on the event card.</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">Participants can open this built-in form by clicking the registration button on the event card.</div>
               </div>
             </label>
 
             <div id="event-form-builder-fields" style="display:${evHasForm ? 'block' : 'none'}; margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,0.08);">
               <div class="form-group"><label class="form-label">Form Heading</label><input id="event-form-heading" class="form-control" value="${escapeHtml(evCfg.heading || '')}" placeholder="e.g. Event Registration &amp; Poll" /></div>
               <div class="form-group"><label class="form-label">Form Notice / Instructions</label><textarea id="event-form-notice" class="form-control" style="min-height:60px;">${escapeHtml(evCfg.notice || '')}</textarea></div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-                <div class="form-group"><label class="form-label">Registration Button Text</label><input id="event-form-register-btn" class="form-control" value="${escapeHtml(evCfg.registerButtonLabel || '')}" placeholder="Initialize Registration" /></div>
-                <div class="form-group"><label class="form-label">Submission Button Text</label><input id="event-form-submit-btn" class="form-control" value="${escapeHtml(evCfg.submitButtonLabel || '')}" placeholder="Complete Registration" /></div>
-              </div>
+              <div class="form-group"><label class="form-label">Submission Button</label><input id="event-form-submit-btn" class="form-control" value="${escapeHtml(evCfg.submitButtonLabel || '')}" placeholder="Complete Registration" /></div>
               <div class="form-group"><label class="form-label">Google Sheets Apps Script Web App URL (Instead of MongoDB)</label><input id="event-form-sheet-url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(evCfg.sheetUrl || '')}" /></div>
               <div id="event-sheets-hint" style="font-size:0.72rem; color:var(--text-muted); margin:-0.45rem 0 0.85rem;"></div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.85rem;">
@@ -2412,11 +2468,16 @@
           <div class="form-group"><label class="form-label">Summary *</label><textarea name="description" class="form-control" required>${escapeHtml(data.description||'')}</textarea></div>
           <div class="form-group"><label class="form-label">Detailed Record</label><textarea name="longDescription" class="form-control">${escapeHtml(data.longDescription||'')}</textarea></div>`;
       } else if (collection === "magazines") {
+        const yrObj = (data.year && typeof data.year === "object") ? data.year : {};
+        const yrMatches = typeof data.year === "string" ? (data.year.match(/\d{4}/g) || []) : [];
+        const yrStartVal = yrObj.startDate || (yrMatches[0] ? `${yrMatches[0]}-06-01` : "2025-06-01");
+        const yrEndVal = yrObj.endDate || (yrMatches[1] ? `${yrMatches[1]}-06-30` : (yrMatches[0] ? `${Number(yrMatches[0]) + 1}-06-30` : "2026-06-30"));
         f.innerHTML = `
           <div class="form-group"><label class="form-label">Publication Title *</label><input name="title" class="form-control" value="${escapeHtml(data.title||'')}" required /></div>
+          <div class="form-group"><label class="form-label">Edition *</label><input name="edition" class="form-control" value="${escapeHtml(data.edition||'')}" required /></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
-            <div class="form-group"><label class="form-label">Edition *</label><input name="edition" class="form-control" value="${escapeHtml(data.edition||'')}" required /></div>
-            <div class="form-group"><label class="form-label">Academic Year *</label><input name="year" class="form-control" value="${escapeHtml(data.year||'2025-2026')}" required /></div>
+            <div class="form-group"><label class="form-label">Academic Year Start *</label><input type="date" name="academicYearStart" class="form-control" value="${escapeHtml(yrStartVal)}" required /></div>
+            <div class="form-group"><label class="form-label">Academic Year End *</label><input type="date" name="academicYearEnd" class="form-control" value="${escapeHtml(yrEndVal)}" required /></div>
           </div>
           ${renderMediaPathField('Cover Image', 'coverImage', 'field-image', data.coverImage || '', '/images/publications/', 'image/*', 'Upload Cover', 'magazines')}
           ${renderMediaPathField('PDF Document', 'pdfUrl', 'field-pdf', data.pdfUrl || '', '/pdfs/', 'application/pdf', 'Upload PDF', 'pdfs')}
@@ -2464,17 +2525,27 @@
           delete payload.endDatetime;
         }
         payload.hasForm = Boolean(document.getElementById("event-has-form")?.checked);
+        payload.registerButtonLabel = document.getElementById("event-form-register-btn")?.value || "";
+        payload.redirectUrl = payload.hasForm ? "" : (document.getElementById("event-redirect-link")?.value || "").trim();
         payload.formConfig = payload.hasForm ? {
           heading: document.getElementById("event-form-heading")?.value || "",
           notice: document.getElementById("event-form-notice")?.value || "",
-          registerButtonLabel: document.getElementById("event-form-register-btn")?.value || "",
+          registerButtonLabel: payload.registerButtonLabel,
           submitButtonLabel: document.getElementById("event-form-submit-btn")?.value || "",
           sheetUrl: document.getElementById("event-form-sheet-url")?.value || "",
           oneSubmissionPerIp: Boolean(document.getElementById("event-form-one-per-ip")?.checked),
           blockVpn: Boolean(document.getElementById("event-form-block-vpn")?.checked),
           showResultsAfterEnd: Boolean(document.getElementById("event-form-show-results")?.checked),
           formFields: formBuilders.event || []
-        } : { heading: "", notice: "", registerButtonLabel: "", submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, showResultsAfterEnd: false, formFields: [] };
+        } : { heading: "", notice: "", registerButtonLabel: payload.registerButtonLabel, submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, showResultsAfterEnd: false, formFields: [] };
+      }
+      if (targetCol === "magazines") {
+        payload.year = {
+          startDate: payload.academicYearStart || "2025-06-01",
+          endDate: payload.academicYearEnd || "2026-06-30"
+        };
+        delete payload.academicYearStart;
+        delete payload.academicYearEnd;
       }
       if (targetCol === "members") {
         payload.socials = { linkedin: payload.linkedin || "", github: payload.github || "" };
