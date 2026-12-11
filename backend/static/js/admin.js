@@ -48,6 +48,8 @@
     let searchQuery = "";
     let collectionData = {};
     let editingId = null;
+    let editingCollection = null;
+    let detailViewEventId = null;
     let currentUser = null;
     let cloudinaryEnabled = true;
     let deploymentTarget = "prod";
@@ -609,6 +611,7 @@
 
     function switchTab(tab) {
       currentTab = tab;
+      detailViewEventId = null;
       activeFilter = "all";
       searchQuery = "";
       closeNavDrawer();
@@ -1371,54 +1374,476 @@
       if (enabled) loadSheetsHint("event-sheets-hint");
     }
 
-    async function loadEventSubmissions(eventId, targetBoxId = "event-submissions-list") {
-      const box = document.getElementById(targetBoxId);
-      if (!box || !eventId) return;
-      box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">Loading event responses &amp; telemetry...</div>`;
+    const GF_PALETTE = ["#16ff8d", "#38bdf8", "#facc15", "#f472b6", "#a78bfa", "#fb923c", "#34d399", "#f87171"];
+    const gformPanelCache = {};
+
+    function buildConicGradientCss(rankings) {
+      const total = rankings.reduce((acc, r) => acc + (r.count || 0), 0);
+      if (!total) return "conic-gradient(rgba(255,255,255,0.08) 0deg 360deg)";
+      let deg = 0;
+      const slices = rankings.map((r, idx) => {
+        const span = ((r.count || 0) / total) * 360;
+        const start = deg.toFixed(2);
+        deg += span;
+        const end = deg.toFixed(2);
+        const col = GF_PALETTE[idx % GF_PALETTE.length];
+        return `${col} ${start}deg ${end}deg`;
+      });
+      return `conic-gradient(${slices.join(", ")})`;
+    }
+
+    function setGfPanelTab(boxId, tabName) {
+      if (!gformPanelCache[boxId]) return;
+      gformPanelCache[boxId].subtab = tabName;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    function stepGfQuestion(boxId, delta) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      const maxLen = Math.max(1, (st.data.questionStats || []).length);
+      st.qIndex = (st.qIndex + delta + maxLen) % maxLen;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    function setGfQuestionIndex(boxId, idx) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      st.qIndex = Number(idx) || 0;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    function stepGfIndividual(boxId, delta) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      const total = Math.max(1, st.combinedItems.length);
+      st.iIndex = (st.iIndex + delta + total) % total;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    function setGfIndividualIndex(boxId, idx) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      st.iIndex = Number(idx) || 0;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    function openGfIndividualAt(boxId, idx) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      st.subtab = "individual";
+      st.iIndex = Number(idx) || 0;
+      renderGoogleFormsPanel(boxId);
+    }
+
+    async function deleteFormRecordFromPanel(scope, recordId, boxId) {
+      if (!confirm("Delete this recorded response?")) return;
       try {
-        const res = await apiRequest(`/api/events/${encodeURIComponent(eventId)}/submissions`);
-        const subs = res.submissions || [];
-        const logs = res.telemetryLogs || [];
-        if (!subs.length && !logs.length) {
-          box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">No submissions or Sheet telemetry logs recorded yet.</div>`;
-          return;
-        }
-        const subsHtml = subs.map(s => `
-          <div style="padding:0.85rem 1rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.22); margin-bottom:0.6rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.45rem; flex-wrap:wrap;">
-              <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">
-                ${escapeHtml(s.submittedAt || '')} &bull; IP: ${escapeHtml(s.ip || 'unknown')} &bull; Storage: MongoDB
-              </div>
-              <button type="button" class="btn-sm btn-delete" onclick="deleteEventSubmission('${escapeHtml(eventId)}', '${escapeHtml(s.id)}', '${targetBoxId}')">Delete</button>
-            </div>
-            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-bottom:0.45rem; word-break:break-all;">
-              Country: ${escapeHtml(s.country || 'Unknown')} &bull; Location: ${escapeHtml(s.location || 'Unknown')} &bull; Browser: ${escapeHtml(s.browser || 'Unknown')}<br/>
-              Source: ${escapeHtml(s.source || 'direct')}
-            </div>
-            <div style="font-size:0.82rem; display:grid; gap:0.25rem;">
-              ${Object.entries(s.answers || {}).map(([k, v]) => `<div><strong style="color:var(--text-muted);">${escapeHtml(k)}:</strong> ${escapeHtml(Array.isArray(v) ? v.join(', ') : v)}</div>`).join('')}
-            </div>
-          </div>
-        `).join('');
-        const logsHtml = logs.map(l => `
-          <div style="padding:0.75rem 1rem; background:rgba(15,25,35,0.65); border:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-              <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">
-                ${escapeHtml(l.submittedAt || '')} &bull; IP: ${escapeHtml(l.ip || 'unknown')} &bull; Destination: ${escapeHtml((l.storage || 'google_sheets').toUpperCase())}
-              </div>
-              <button type="button" class="btn-sm btn-delete" onclick="deleteEventSubmission('${escapeHtml(eventId)}', '${escapeHtml(l.id)}', '${targetBoxId}')">Delete</button>
-            </div>
-            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.3rem; word-break:break-all;">
-              Country: ${escapeHtml(l.country || 'Unknown')} &bull; Location: ${escapeHtml(l.location || 'Unknown')} &bull; Browser: ${escapeHtml(l.browser || 'Unknown')}<br/>
-              Source: ${escapeHtml(l.source || 'direct')} (Answers stored directly in Google Sheets)
-            </div>
-          </div>
-        `).join('');
-        box.innerHTML = subsHtml + logsHtml;
-        syncBusyUi();
+        const endpoint = scope.startsWith("events:")
+          ? `/api/events/${encodeURIComponent(scope.slice(7))}/submissions/${encodeURIComponent(recordId)}`
+          : `/api/recruitment/submissions/${encodeURIComponent(recordId)}`;
+        await apiRequest(endpoint, "DELETE");
+        showToast("Record deleted");
+        await loadGoogleFormAnalytics(scope, boxId);
       } catch (err) {
-        box.innerHTML = `<div style="font-size:0.8rem; color:#ff8a93;">Failed to load: ${escapeHtml(err.message)}</div>`;
+        showToast("Delete failed: " + err.message);
       }
+    }
+
+    function renderGoogleFormsPanel(boxId) {
+      const box = document.getElementById(boxId);
+      const st = gformPanelCache[boxId];
+      if (!box || !st) return;
+
+      const d = st.data;
+      const subtab = st.subtab || "summary";
+      const qStats = d.questionStats || [];
+      const countries = d.countryBreakdown || [];
+      const combined = st.combinedItems || [];
+
+      const headerHtml = `
+        <div class="gf-header-bar">
+          <div>
+            <div style="font-family:var(--font-display); font-size:1.25rem; font-weight:700; color:#fff;">
+              ${d.totalResponses} ${d.totalResponses === 1 ? "Response" : "Responses"}
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.15rem;">
+              MongoDB: ${d.mongoResponsesCount || 0} &bull; Sheets Logs: ${d.sheetLogsCount || 0} &bull; Results After End:
+              <strong style="color:${d.showResultsAfterEnd ? 'var(--valo-green)' : '#ff9ca4'};">${d.showResultsAfterEnd ? 'PUBLIC AFTER END' : 'ADMIN ONLY'}</strong>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <div class="gf-subtabs">
+              <button type="button" class="gf-subtab ${subtab === 'summary' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'summary')">Summary</button>
+              <button type="button" class="gf-subtab ${subtab === 'question' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'question')">Question (${qStats.length})</button>
+              <button type="button" class="gf-subtab ${subtab === 'individual' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'individual')">Individual (${combined.length})</button>
+              <button type="button" class="gf-subtab ${subtab === 'countries' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'countries')">Countries (${countries.length})</button>
+            </div>
+            <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadGoogleFormAnalytics('${escapeHtml(d.scope)}', '${boxId}')">↻ Refresh</button>
+          </div>
+        </div>
+      `;
+
+      let bodyHtml = "";
+
+      if (subtab === "summary") {
+        const countryHtml = countries.length ? `
+          <div class="gf-card">
+            <div style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; color:var(--valo-green); text-transform:uppercase; margin-bottom:0.65rem;">
+              Responder Country Breakdown (By IP)
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+              ${countries.map((c, idx) => `
+                <span style="padding:0.35rem 0.65rem; background:rgba(11,19,27,0.9); border:1px solid ${GF_PALETTE[idx % GF_PALETTE.length]}55; font-family:var(--font-mono); font-size:0.7rem; color:#fff;">
+                  <strong style="color:${GF_PALETTE[idx % GF_PALETTE.length]};">${escapeHtml(c.country)}</strong>: ${c.count}
+                </span>
+              `).join("")}
+            </div>
+          </div>
+        ` : "";
+
+        const cardsHtml = qStats.length ? qStats.map((q) => {
+          if (q.isChoice) {
+            const rankings = q.rankings || [];
+            const pieBg = buildConicGradientCss(rankings);
+            return `
+              <div class="gf-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.85rem; flex-wrap:wrap;">
+                  <div>
+                    <span class="card-badge" style="margin-bottom:0.3rem;">${q.isPoll ? "POLL RANKINGS & PIE CHART" : escapeHtml((q.type || "CHOICE").toUpperCase())}</span>
+                    <div style="font-weight:700; font-size:1rem; color:#fff;">${escapeHtml(q.label)}</div>
+                  </div>
+                  <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">${q.totalVotes || 0} total vote(s)</div>
+                </div>
+                <div class="gf-chart-layout">
+                  <div class="gf-pie" style="background:${pieBg};">
+                    <div class="gf-pie-hole">
+                      <span style="font-size:1.1rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
+                      <span style="font-size:0.58rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                    </div>
+                  </div>
+                  <div>
+                    ${rankings.map((r, idx) => {
+                      const col = GF_PALETTE[idx % GF_PALETTE.length];
+                      const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
+                      return `
+                        <div class="gf-rank-row">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.8rem;">
+                            <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
+                              <span style="font-family:var(--font-mono); font-weight:700; font-size:0.7rem; color:${rankColor};">#${r.rank}</span>
+                              <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
+                              ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:24px; height:24px; object-fit:cover; border-radius:2px;" />` : ""}
+                              <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
+                            </div>
+                            <span style="font-family:var(--font-mono); font-size:0.72rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
+                          </div>
+                          <div class="gf-rank-bar-bg">
+                            <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
+                          </div>
+                        </div>
+                      `;
+                    }).join("") || `<div style="font-size:0.76rem; color:var(--text-muted);">No options defined yet.</div>`}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          const answers = q.responses || [];
+          return `
+            <div class="gf-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.7rem; flex-wrap:wrap;">
+                <div>
+                  <span class="card-badge" style="margin-bottom:0.25rem;">${escapeHtml((q.type || "TEXT").toUpperCase())}</span>
+                  <div style="font-weight:700; font-size:0.96rem; color:#fff;">${escapeHtml(q.label)}</div>
+                </div>
+                <span style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">${answers.length} response(s)</span>
+              </div>
+              <div style="max-height:185px; overflow-y:auto; display:grid; gap:0.35rem;">
+                ${answers.length
+                  ? answers.map(a => `
+                      <div style="padding:0.45rem 0.65rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.07); font-size:0.8rem; color:#fff; display:flex; justify-content:space-between; gap:0.5rem;">
+                        <span>${escapeHtml(a.value)}</span>
+                        <span style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-dim); flex-shrink:0;">${escapeHtml(a.country || '')}</span>
+                      </div>
+                    `).join("")
+                  : `<div style="font-size:0.76rem; color:var(--text-muted);">${d.hasSheet ? "Responses are routed directly to your connected Google Sheet." : "No responses recorded for this question yet."}</div>`
+                }
+              </div>
+            </div>
+          `;
+        }).join("") : `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No questions configured yet.</div>`;
+
+        bodyHtml = countryHtml + cardsHtml;
+      } else if (subtab === "question") {
+        if (!qStats.length) {
+          bodyHtml = `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No questions available.</div>`;
+        } else {
+          const idx = Math.min(st.qIndex || 0, qStats.length - 1);
+          const q = qStats[idx];
+          const optImgs = (q.optionImages && typeof q.optionImages === "object") ? q.optionImages : {};
+          const qImgHtml = q.image
+            ? `<div style="margin:0.5rem 0 0.85rem;"><img src="${sanitizeUrl(q.image)}" style="max-height:220px; max-width:100%; object-fit:contain; border:1px solid rgba(255,255,255,0.14); background:rgba(11,19,27,0.8);" /></div>`
+            : "";
+          const groupedHtml = q.isChoice
+            ? ((q.rankings && q.rankings.length) ? q.rankings.map((r, rIdx) => {
+                const imgSrc = r.image || optImgs[r.option] || "";
+                const barCol = GF_PALETTE[rIdx % GF_PALETTE.length];
+                return `
+                  <div style="padding:0.7rem 0.9rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:0.4rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+                      <div style="display:flex; align-items:center; gap:0.6rem; min-width:0;">
+                        <span style="font-family:var(--font-mono); font-size:0.72rem; color:${r.rank === 1 && r.count > 0 ? '#facc15' : 'var(--text-muted)'}; font-weight:700;">#${r.rank}</span>
+                        <span style="width:10px; height:10px; background:${barCol}; flex-shrink:0;"></span>
+                        ${imgSrc ? `<img src="${sanitizeUrl(imgSrc)}" style="max-height:56px; max-width:88px; object-fit:contain; border:1px solid rgba(255,255,255,0.16); background:#08100d; flex-shrink:0;" />` : ""}
+                        <strong style="color:#fff; font-size:0.86rem;">${escapeHtml(r.option)}</strong>
+                      </div>
+                      <span style="font-family:var(--font-mono); font-size:0.74rem; color:var(--valo-green);">${r.count} (${r.percentage}%)</span>
+                    </div>
+                    <div class="gf-rank-bar-bg">
+                      <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${barCol};"></div>
+                    </div>
+                  </div>
+                `;
+              }).join("") : `<div style="font-size:0.78rem; color:var(--text-muted);">No options defined for this question.</div>`)
+            : ((q.responses || []).map(a => `
+                <div style="padding:0.65rem 0.85rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; gap:0.75rem;">
+                  <span style="color:#fff; font-size:0.84rem;">${escapeHtml(a.value)}</span>
+                  <span style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-dim);">${escapeHtml(a.country || 'Unknown')} &bull; ${escapeHtml(a.submittedAt || '')}</span>
+                </div>
+              `).join("") || `<div style="font-size:0.78rem; color:var(--text-muted);">No text entries stored locally.</div>`);
+
+          bodyHtml = `
+            <div class="gf-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
+                <select class="form-control" style="max-width:360px;" onchange="setGfQuestionIndex('${boxId}', this.value)">
+                  ${qStats.map((item, qIdx) => `<option value="${qIdx}" ${qIdx === idx ? "selected" : ""}>Q${qIdx + 1}: ${escapeHtml(item.label)}</option>`).join("")}
+                </select>
+                <div style="display:flex; align-items:center; gap:0.45rem; font-family:var(--font-mono); font-size:0.74rem;">
+                  <button type="button" class="btn-sm btn-edit" onclick="stepGfQuestion('${boxId}', -1)">&larr; Prev</button>
+                  <span>${idx + 1} / ${qStats.length}</span>
+                  <button type="button" class="btn-sm btn-edit" onclick="stepGfQuestion('${boxId}', 1)">Next &rarr;</button>
+                </div>
+              </div>
+              <span class="card-badge" style="margin-bottom:0.35rem;">${escapeHtml((q.type || "TEXT").toUpperCase())}</span>
+              <div style="font-size:1.05rem; font-weight:700; color:#fff; margin-bottom:0.5rem;">${escapeHtml(q.label)}</div>
+              ${qImgHtml}
+              <div style="display:grid; gap:0.5rem;">${groupedHtml}</div>
+            </div>
+          `;
+        }
+      } else if (subtab === "individual") {
+        if (!combined.length) {
+          bodyHtml = `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No individual submissions recorded yet.</div>`;
+        } else {
+          const idx = Math.min(st.iIndex || 0, combined.length - 1);
+          const recItem = combined[idx];
+          const isSheetLog = recItem._kind === "log";
+          const ansMap = recItem.answers || {};
+
+          const renderGraphicalFieldAnswer = (field) => {
+            const label = String(field.label || "").trim();
+            if (!label) return "";
+            const ftype = String(field.type || "text").toLowerCase();
+            const rawVal = ansMap[label];
+            const selectedArr = Array.isArray(rawVal)
+              ? rawVal.map(v => String(v).trim())
+              : (rawVal !== undefined && rawVal !== null && String(rawVal).trim() ? [String(rawVal).trim()] : []);
+            const selectedSet = new Set(selectedArr);
+            const opts = Array.isArray(field.options) ? field.options.filter(o => String(o).trim()) : [];
+            const optImgs = (field.optionImages && typeof field.optionImages === "object") ? field.optionImages : {};
+            const qImg = field.image
+              ? `<div style="margin:0.45rem 0 0.65rem;"><img src="${sanitizeUrl(field.image)}" style="max-height:190px; max-width:100%; object-fit:contain; border:1px solid rgba(255,255,255,0.14); background:#08100d;" /></div>`
+              : "";
+
+            let answerUi = "";
+            if (ftype === "radio" || ftype === "poll" || ftype === "checkbox") {
+              const isMulti = ftype === "checkbox" || (ftype === "poll" && Boolean(field.allowMultiple));
+              const displayOpts = opts.length ? opts : selectedArr;
+              answerUi = `
+                <div style="display:grid; gap:0.45rem; margin-top:0.35rem;">
+                  ${displayOpts.map(opt => {
+                    const isChecked = selectedSet.has(String(opt).trim());
+                    const oImg = optImgs[opt] || "";
+                    return `
+                      <div style="padding:0.55rem 0.75rem; border:1px solid ${isChecked ? 'var(--valo-green)' : 'rgba(255,255,255,0.1)'}; background:${isChecked ? 'rgba(22,255,141,0.09)' : 'rgba(11,19,27,0.65)'}; display:flex; align-items:center; gap:0.6rem;">
+                        <span style="width:16px; height:16px; ${isMulti ? 'border-radius:3px;' : 'border-radius:50%;'} border:2px solid ${isChecked ? 'var(--valo-green)' : 'rgba(255,255,255,0.35)'}; background:${isChecked ? 'var(--valo-green)' : 'transparent'}; display:inline-flex; align-items:center; justify-content:center; color:#0b1411; font-size:0.68rem; font-weight:900; flex-shrink:0;">
+                          ${isChecked ? (isMulti ? '&#10003;' : '&bull;') : ''}
+                        </span>
+                        ${oImg ? `<img src="${sanitizeUrl(oImg)}" style="max-height:48px; max-width:72px; object-fit:contain; border:1px solid rgba(255,255,255,0.15); background:#08100d; flex-shrink:0;" />` : ""}
+                        <span style="font-size:0.84rem; color:${isChecked ? '#ffffff' : 'var(--text-muted)'}; font-weight:${isChecked ? '700' : '400'};">${escapeHtml(opt)}</span>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              `;
+            } else if (ftype === "select") {
+              const displayOpts = opts.length ? opts : selectedArr;
+              answerUi = `
+                <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.4rem;">
+                  ${displayOpts.map(opt => {
+                    const isPicked = selectedSet.has(String(opt).trim());
+                    return `<span style="padding:0.4rem 0.7rem; border:1px solid ${isPicked ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; background:${isPicked ? 'rgba(22,255,141,0.14)' : 'rgba(11,19,27,0.7)'}; color:${isPicked ? 'var(--valo-green)' : 'var(--text-muted)'}; font-size:0.8rem; font-weight:${isPicked ? '700' : '400'};">${isPicked ? '&#10003; ' : ''}${escapeHtml(opt)}</span>`;
+                  }).join("")}
+                </div>
+              `;
+            } else if (ftype === "textarea") {
+              answerUi = `<div style="margin-top:0.35rem; padding:0.65rem 0.8rem; background:rgba(11,19,27,0.85); border:1px solid rgba(255,255,255,0.14); color:#fff; font-size:0.85rem; white-space:pre-line; min-height:54px;">${escapeHtml(selectedArr.join(", ") || "—")}</div>`;
+            } else {
+              answerUi = `<div style="margin-top:0.35rem; padding:0.55rem 0.8rem; background:rgba(11,19,27,0.85); border:1px solid rgba(255,255,255,0.14); color:#fff; font-size:0.85rem;">${escapeHtml(selectedArr.join(", ") || "—")}</div>`;
+            }
+
+            return `
+              <div style="padding:0.85rem 1rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.1); border-left:3px solid rgba(22,255,141,0.55);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+                  <div style="font-size:0.86rem; font-weight:700; color:#fff;">${escapeHtml(label)}${field.required ? ' <span style="color:var(--valo-red);">*</span>' : ''}</div>
+                  <span style="font-family:var(--font-mono); font-size:0.62rem; color:var(--text-dim); text-transform:uppercase;">${escapeHtml(ftype)}</span>
+                </div>
+                ${qImg}
+                ${answerUi}
+              </div>
+            `;
+          };
+
+          const fieldList = [...(d.fields || [])];
+          const knownLabels = new Set(fieldList.map(f => String(f.label || "").trim()));
+          for (const extraKey of Object.keys(ansMap)) {
+            if (!knownLabels.has(extraKey)) {
+              fieldList.push({ label: extraKey, type: Array.isArray(ansMap[extraKey]) ? "checkbox" : "text", options: [] });
+            }
+          }
+
+          bodyHtml = `
+            <div class="gf-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid rgba(255,255,255,0.08);">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                  <button type="button" class="btn-sm btn-edit" onclick="stepGfIndividual('${boxId}', -1)">&larr;</button>
+                  <select class="form-control" style="width:auto;" onchange="setGfIndividualIndex('${boxId}', this.value)">
+                    ${combined.map((item, cIdx) => `<option value="${cIdx}" ${cIdx === idx ? "selected" : ""}>Response ${cIdx + 1} (${escapeHtml(item.country || 'Unknown')})</option>`).join("")}
+                  </select>
+                  <button type="button" class="btn-sm btn-edit" onclick="stepGfIndividual('${boxId}', 1)">&rarr;</button>
+                  <span style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">of ${combined.length}</span>
+                </div>
+                <button type="button" class="btn-sm btn-delete" onclick="deleteFormRecordFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(recItem.id)}', '${boxId}')">Delete Response</button>
+              </div>
+              <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--valo-green); margin-bottom:0.4rem;">
+                Submitted: ${escapeHtml(recItem.submittedAt || '')} &bull; Country: ${escapeHtml(recItem.country || 'Unknown')} &bull; IP: ${escapeHtml(recItem.ip || 'unknown')}
+              </div>
+              <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-bottom:0.9rem; word-break:break-all;">
+                Location: ${escapeHtml(recItem.location || 'Unknown')} &bull; Browser: ${escapeHtml(recItem.browser || 'Unknown')}<br/>
+                Source: ${escapeHtml(recItem.source || 'direct')} &bull; Storage: ${isSheetLog ? escapeHtml((recItem.storage || 'google_sheets').toUpperCase()) : 'MONGODB'}
+              </div>
+              ${isSheetLog
+                ? `<div style="padding:0.85rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.08); font-size:0.82rem; color:var(--text-muted);">Full response values were transmitted directly to your linked Google Sheet.</div>`
+                : `<div style="display:grid; gap:0.75rem;">${fieldList.map(renderGraphicalFieldAnswer).join("")}</div>`
+              }
+            </div>
+          `;
+        }
+      } else if (subtab === "countries") {
+        if (!combined.length) {
+          bodyHtml = `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No country breakdown available yet (0 responses).</div>`;
+        } else {
+          const totalCount = combined.length;
+          const byCountryMap = new Map();
+          combined.forEach((item, combinedIdx) => {
+            const cKey = String(item.country || "Unknown").trim() || "Unknown";
+            if (!byCountryMap.has(cKey)) byCountryMap.set(cKey, []);
+            byCountryMap.get(cKey).push({ item, combinedIdx });
+          });
+          const sortedCountryGroups = Array.from(byCountryMap.entries()).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+
+          bodyHtml = `
+            <div class="gf-card">
+              <div style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; color:var(--valo-green); text-transform:uppercase; margin-bottom:0.85rem;">
+                Responses Grouped by Country (${sortedCountryGroups.length} ${sortedCountryGroups.length === 1 ? "Country" : "Countries"} &bull; ${totalCount} Total)
+              </div>
+              <ul style="list-style:none; margin:0; padding:0; display:grid; gap:0.9rem;">
+                ${sortedCountryGroups.map(([countryName, entries], gIdx) => {
+                  const pct = ((entries.length / totalCount) * 100).toFixed(1);
+                  const col = GF_PALETTE[gIdx % GF_PALETTE.length];
+                  return `
+                    <li style="padding:0.9rem 1rem; background:var(--valo-bg-deep); border:1px solid ${col}44; border-left:3px solid ${col};">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.4rem;">
+                        <div style="display:flex; align-items:center; gap:0.5rem;">
+                          <span style="width:10px; height:10px; background:${col}; flex-shrink:0;"></span>
+                          <span style="font-family:var(--font-display); font-size:0.96rem; font-weight:700; color:#fff;">${escapeHtml(countryName)}</span>
+                        </div>
+                        <span style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:${col};">
+                          ${entries.length} ${entries.length === 1 ? "response" : "responses"} (${pct}%)
+                        </span>
+                      </div>
+                      <div class="gf-rank-bar-bg" style="margin-bottom:0.75rem;">
+                        <div class="gf-rank-bar-fill" style="width:${pct}%; background:${col};"></div>
+                      </div>
+                      <ul style="list-style:none; margin:0 0 0 0.45rem; padding:0 0 0 0.85rem; border-left:1px dashed rgba(255,255,255,0.2); display:grid; gap:0.45rem;">
+                        ${entries.map(({ item, combinedIdx }) => {
+                          const isLog = item._kind === "log";
+                          const previewEntries = isLog
+                            ? "Answers stored in Google Sheets"
+                            : Object.entries(item.answers || {})
+                                .slice(0, 2)
+                                .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+                                .join(" • ");
+                          return `
+                            <li style="padding:0.55rem 0.75rem; background:rgba(15,25,35,0.75); border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+                              <div style="min-width:0; flex:1;">
+                                <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">
+                                  Response #${combinedIdx + 1} &bull; ${escapeHtml(item.submittedAt || "")} &bull; IP: ${escapeHtml(item.ip || "unknown")}
+                                </div>
+                                <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted); margin-top:0.18rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                  ${escapeHtml(previewEntries || "Submitted")}
+                                </div>
+                              </div>
+                              <div style="display:flex; gap:0.35rem; flex-shrink:0;">
+                                <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="openGfIndividualAt('${boxId}', ${combinedIdx})">View</button>
+                                <button type="button" class="btn-sm btn-delete" onclick="deleteFormRecordFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(item.id)}', '${boxId}')">Delete</button>
+                              </div>
+                            </li>
+                          `;
+                        }).join("")}
+                      </ul>
+                    </li>
+                  `;
+                }).join("")}
+              </ul>
+            </div>
+          `;
+        }
+      }
+
+      box.innerHTML = `<div class="gf-shell">${headerHtml}${bodyHtml}</div>`;
+      syncBusyUi();
+    }
+
+    async function loadGoogleFormAnalytics(scope, targetBoxId) {
+      const box = document.getElementById(targetBoxId);
+      if (!box || !scope) return;
+      box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); padding:0.75rem;">Loading Google Forms analytics, poll rankings &amp; responses...</div>`;
+      try {
+        const data = await apiRequest(`/api/forms/analytics?scope=${encodeURIComponent(scope)}`);
+        const combinedItems = [
+          ...(data.submissions || []).map(s => ({ ...s, _kind: "mongo" })),
+          ...(data.telemetryLogs || []).map(l => ({ ...l, _kind: "log" })),
+        ].sort((a, b) => String(b.submittedAt || "").localeCompare(String(a.submittedAt || "")));
+
+        const prev = gformPanelCache[targetBoxId] || {};
+        gformPanelCache[targetBoxId] = {
+          data,
+          combinedItems,
+          subtab: prev.subtab || "summary",
+          qIndex: prev.qIndex || 0,
+          iIndex: prev.iIndex || 0,
+        };
+        renderGoogleFormsPanel(targetBoxId);
+      } catch (err) {
+        box.innerHTML = `<div style="font-size:0.8rem; color:#ff8a93;">Failed to load analytics: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function loadEventSubmissions(eventId, targetBoxId = "event-submissions-list") {
+      if (!eventId) return;
+      await loadGoogleFormAnalytics(`events:${eventId}`, targetBoxId);
     }
 
     async function deleteEventSubmission(eventId, subId, targetBoxId = "event-submissions-list") {
@@ -1435,6 +1860,7 @@
     async function openEventDetailView(id) {
       const ev = (collectionData.events || []).find(i => i.id === id);
       if (!ev) { showToast("Event not found"); return; }
+      detailViewEventId = id;
       const cfg = ev.formConfig || {};
       const fields = cfg.formFields || [];
       const status = computeEventStatus(ev);
@@ -1442,7 +1868,7 @@
       document.getElementById("app-content").innerHTML = `
         <div class="settings-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem;">
-            <button type="button" class="btn-ghost" onclick="renderEventsView()">&larr; Back to Events</button>
+            <button type="button" class="btn-ghost" onclick="detailViewEventId=null; switchTab('events');">&larr; Back to Events</button>
             <div style="display:flex; gap:0.5rem;">
               <button type="button" class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit Event</button>
               <button type="button" class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
@@ -1470,7 +1896,7 @@
                 ${cfg.notice ? `<div><strong>Notice:</strong> ${escapeHtml(cfg.notice)}</div>` : ''}
                 <div><strong>Submission Storage:</strong> ${hasSheet ? `<span style="color:var(--valo-green);">Google Sheets / Apps Script</span> (with IP Address &amp; Source columns)` : 'MongoDB (event_submissions)'}</div>
                 ${hasSheet ? `<div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted); word-break:break-all;">Destination URL (hidden on frontend): ${escapeHtml(cfg.sheetUrl)}</div>` : ''}
-                <div><strong>IP Submission Limit:</strong> ${cfg.oneSubmissionPerIp ? '<span style="color:var(--valo-green);">1 Submission / IP</span>' : 'Unlimited'} &bull; <strong>VPN / Proxy Blocker:</strong> ${cfg.blockVpn ? '<span style="color:var(--valo-green);">ACTIVE</span>' : 'OFF'}</div>
+                <div><strong>IP Submission Limit:</strong> ${cfg.oneSubmissionPerIp ? '<span style="color:var(--valo-green);">1 Submission / IP</span>' : 'Unlimited'} &bull; <strong>VPN / Proxy Blocker:</strong> ${cfg.blockVpn ? '<span style="color:var(--valo-green);">ACTIVE</span>' : 'OFF'} &bull; <strong>Show Results After End:</strong> ${cfg.showResultsAfterEnd ? '<span style="color:var(--valo-green);">PUBLIC AFTER END</span>' : 'ADMIN ONLY'}</div>
                 <div><strong>Questions &amp; Polls (${fields.length}):</strong> ${fields.map(q => `${escapeHtml(q.label)} [${escapeHtml(q.type)}${q.maxSelections ? `, max ${q.maxSelections}` : ''}]`).join(', ') || 'None'}</div>
               ` : ''}
             </div>
@@ -1489,41 +1915,7 @@
     }
 
     async function loadRecruitmentSubmissions() {
-      const box = document.getElementById("recruitment-submissions-list");
-      if (!box) return;
-      box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">Loading responses...</div>`;
-      try {
-        const res = await apiRequest("/api/recruitment/submissions");
-        const list = res.submissions || [];
-        const logs = res.telemetryLogs || [];
-        if (!list.length && !logs.length) {
-          box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">No applications recorded yet.</div>`;
-          return;
-        }
-        box.innerHTML = list.map(s => `
-          <div style="padding:0.75rem 0.9rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.08); margin-bottom:0.5rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem; flex-wrap:wrap;">
-              <span style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">${escapeHtml(s.submittedAt || '')} &bull; IP: ${escapeHtml(s.ip || 'unknown')}</span>
-              <button type="button" class="btn-sm btn-delete" onclick="deleteRecruitmentSubmission('${escapeHtml(s.id)}')">Delete</button>
-            </div>
-            <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted); margin-bottom:0.35rem; word-break:break-all;">Source: ${escapeHtml(s.source || 'direct')}</div>
-            <div style="font-size:0.8rem; display:grid; gap:0.25rem;">
-              ${Object.entries(s.answers || {}).map(([k, v]) => `<div><strong style="color:var(--text-muted);">${escapeHtml(k)}:</strong> ${escapeHtml(Array.isArray(v) ? v.join(', ') : v)}</div>`).join('')}
-            </div>
-          </div>
-        `).join('') + logs.map(l => `
-          <div style="padding:0.75rem 0.9rem; background:rgba(15,25,35,0.65); border:1px solid rgba(255,255,255,0.08); margin-bottom:0.5rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-              <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">${escapeHtml(l.submittedAt || '')} &bull; IP: ${escapeHtml(l.ip || 'unknown')} &bull; Destination: ${escapeHtml((l.storage || 'google_sheets').toUpperCase())}</div>
-              <button type="button" class="btn-sm btn-delete" onclick="deleteRecruitmentSubmission('${escapeHtml(l.id)}')">Delete</button>
-            </div>
-            <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted); margin-top:0.25rem; word-break:break-all;">Source: ${escapeHtml(l.source || 'direct')} (Answers in Google Sheets)</div>
-          </div>
-        `).join('');
-        syncBusyUi();
-      } catch (err) {
-        box.innerHTML = `<div style="font-size:0.8rem; color:#ff8a93;">Failed to load: ${escapeHtml(err.message)}</div>`;
-      }
+      await loadGoogleFormAnalytics("recruitment", "recruitment-submissions-list");
     }
 
     async function deleteRecruitmentSubmission(id) {
@@ -1575,6 +1967,10 @@
                 <div class="form-group"><label class="form-label">Form Title / Heading</label><input id="set-openHeading" class="form-control" value="${escapeHtml(r.openHeading || 'RECRUITMENT INTAKE')}" /></div>
                 <div class="form-group"><label class="form-label">Form Instructions / Notice</label><textarea id="set-openNotice" class="form-control">${escapeHtml(r.openNotice || '')}</textarea></div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+                  <div class="form-group"><label class="form-label">Registration Button Text</label><input id="set-registerButtonLabel" class="form-control" placeholder="Initialize Registration" value="${escapeHtml(r.registerButtonLabel || '')}" /></div>
+                  <div class="form-group"><label class="form-label">Submission Button Text</label><input id="set-submitButtonLabel" class="form-control" placeholder="Transmit Application" value="${escapeHtml(r.submitButtonLabel || '')}" /></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
                   <div class="form-group"><label class="form-label">External Form Link (Optional)</label><input id="set-applyLink" class="form-control" placeholder="https://forms.gle/..." value="${escapeHtml(r.applyLink || '')}" /></div>
                   <div class="form-group"><label class="form-label">Google Sheets Apps Script Web App URL (Instead of MongoDB)</label><input id="set-submitUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(r.sheetUrl || r.submitUrl || '')}" /></div>
                 </div>
@@ -1595,6 +1991,13 @@
                     </div>
                   </label>
                 </div>
+                <label style="display:flex; align-items:center; gap:0.65rem; padding:0.75rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.22); cursor:pointer; margin-bottom:0.9rem;">
+                  <input type="checkbox" id="set-showResultsAfterEnd" ${r.showResultsAfterEnd ? 'checked' : ''} style="width:17px; height:17px; accent-color:var(--valo-green);" />
+                  <div>
+                    <div style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; color:#fff; text-transform:uppercase;">Show Results Publicly After Form Ends</div>
+                    <div style="font-size:0.68rem; color:var(--text-muted);">When recruitment closes, visitors can view poll rankings &amp; charts on the form section</div>
+                  </div>
+                </label>
                 <div style="display:flex; justify-content:space-between; align-items:center; margin:1rem 0 0.75rem;">
                   <span class="form-label" style="margin:0;">Form &amp; Poll Questions Builder</span>
                   <button type="button" class="btn-sm btn-edit" onclick="addBuilderField('intake')">+ Add Question / Poll</button>
@@ -1647,11 +2050,14 @@
           openHeading: document.getElementById("set-openHeading").value,
           openNotice: document.getElementById("set-openNotice").value,
           applyLink: document.getElementById("set-applyLink").value,
+          registerButtonLabel: document.getElementById("set-registerButtonLabel")?.value || "",
+          submitButtonLabel: document.getElementById("set-submitButtonLabel")?.value || "",
           sheetUrl: document.getElementById("set-submitUrl").value,
           submitUrl: document.getElementById("set-submitUrl").value,
           oneSubmissionPerIp: Boolean(document.getElementById("set-onePerIp")?.checked),
           blockVpn: Boolean(document.getElementById("set-blockVpn")?.checked),
-          formFields: isOpen ? formBuilders.intake : []
+          showResultsAfterEnd: Boolean(document.getElementById("set-showResultsAfterEnd")?.checked),
+          formFields: formBuilders.intake || []
         };
       } else if (section === "contact") {
         busyLabel = "DEPLOYING CONTACT DETAILS...";
@@ -1839,6 +2245,7 @@
     function openCreateModal(collection) {
       if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); return; }
       editingId = null;
+      editingCollection = collection;
       document.getElementById("modal-title").textContent = `// Create ${collection.slice(0, -1)}`;
       renderFormFields(collection, {});
       syncBusyUi();
@@ -1848,6 +2255,7 @@
     function openEditModal(collection, id) {
       if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); return; }
       editingId = id;
+      editingCollection = collection;
       document.getElementById("modal-title").textContent = `// Edit ${collection.slice(0, -1)}`;
       const items = collectionData[collection] || [];
       const item = items.find(i => i.id === id) || {};
@@ -1926,6 +2334,10 @@
             <div id="event-form-builder-fields" style="display:${evHasForm ? 'block' : 'none'}; margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,0.08);">
               <div class="form-group"><label class="form-label">Form Heading</label><input id="event-form-heading" class="form-control" value="${escapeHtml(evCfg.heading || '')}" placeholder="e.g. Event Registration &amp; Poll" /></div>
               <div class="form-group"><label class="form-label">Form Notice / Instructions</label><textarea id="event-form-notice" class="form-control" style="min-height:60px;">${escapeHtml(evCfg.notice || '')}</textarea></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+                <div class="form-group"><label class="form-label">Registration Button Text</label><input id="event-form-register-btn" class="form-control" value="${escapeHtml(evCfg.registerButtonLabel || '')}" placeholder="Initialize Registration" /></div>
+                <div class="form-group"><label class="form-label">Submission Button Text</label><input id="event-form-submit-btn" class="form-control" value="${escapeHtml(evCfg.submitButtonLabel || '')}" placeholder="Complete Registration" /></div>
+              </div>
               <div class="form-group"><label class="form-label">Google Sheets Apps Script Web App URL (Instead of MongoDB)</label><input id="event-form-sheet-url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(evCfg.sheetUrl || '')}" /></div>
               <div id="event-sheets-hint" style="font-size:0.72rem; color:var(--text-muted); margin:-0.45rem 0 0.85rem;"></div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.85rem;">
@@ -1944,6 +2356,13 @@
                   </div>
                 </label>
               </div>
+              <label style="display:flex; align-items:center; gap:0.65rem; padding:0.7rem; background:rgba(15,25,35,0.7); border:1px solid rgba(22,255,141,0.22); cursor:pointer; margin-bottom:0.85rem;">
+                <input type="checkbox" id="event-form-show-results" ${evCfg.showResultsAfterEnd ? 'checked' : ''} style="width:17px; height:17px; accent-color:var(--valo-green);" />
+                <div>
+                  <div style="font-family:var(--font-mono); font-size:0.7rem; font-weight:700; color:#fff; text-transform:uppercase;">Show Results Publicly After Event Ends</div>
+                  <div style="font-size:0.66rem; color:var(--text-muted);">Allows visitors to view poll rankings &amp; charts on the same form link only after the event end time</div>
+                </div>
+              </label>
               <div style="display:flex; justify-content:space-between; align-items:center; margin:0.75rem 0;">
                 <span class="form-label" style="margin:0;">Event Form &amp; Poll Questions</span>
                 <button type="button" class="btn-sm btn-edit" onclick="addBuilderField('event')">+ Add Question / Poll</button>
@@ -2031,10 +2450,11 @@
     async function handleFormSubmit(e) {
       e.preventDefault();
       if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); return; }
+      const targetCol = editingCollection || currentTab;
       const fd = new FormData(e.target);
       const payload = {};
       for (const [k, v] of fd.entries()) payload[k] = v;
-      if (currentTab === "events") {
+      if (targetCol === "events") {
         if (payload.startDatetime) {
           payload.startTime = Math.floor(new Date(payload.startDatetime).getTime() / 1000);
           delete payload.startDatetime;
@@ -2047,13 +2467,16 @@
         payload.formConfig = payload.hasForm ? {
           heading: document.getElementById("event-form-heading")?.value || "",
           notice: document.getElementById("event-form-notice")?.value || "",
+          registerButtonLabel: document.getElementById("event-form-register-btn")?.value || "",
+          submitButtonLabel: document.getElementById("event-form-submit-btn")?.value || "",
           sheetUrl: document.getElementById("event-form-sheet-url")?.value || "",
           oneSubmissionPerIp: Boolean(document.getElementById("event-form-one-per-ip")?.checked),
           blockVpn: Boolean(document.getElementById("event-form-block-vpn")?.checked),
+          showResultsAfterEnd: Boolean(document.getElementById("event-form-show-results")?.checked),
           formFields: formBuilders.event || []
-        } : { heading: "", notice: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, formFields: [] };
+        } : { heading: "", notice: "", registerButtonLabel: "", submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, showResultsAfterEnd: false, formFields: [] };
       }
-      if (currentTab === "members") {
+      if (targetCol === "members") {
         payload.socials = { linkedin: payload.linkedin || "", github: payload.github || "" };
         if (payload.category !== "faculty") {
           payload.tenure = {
@@ -2071,14 +2494,20 @@
       await runWithBusy(editingId ? "UPDATING ENTRY..." : "CREATING ENTRY...", async () => {
         try {
           if (editingId) {
-            await apiRequest(`/api/${currentTab}/${editingId}`, "PUT", payload);
+            await apiRequest(`/api/${targetCol}/${editingId}`, "PUT", payload);
             showToast("Entry updated successfully");
           } else {
-            await apiRequest(`/api/${currentTab}`, "POST", payload);
+            await apiRequest(`/api/${targetCol}`, "POST", payload);
             showToast("New entry created");
           }
           closeModal();
-          await Promise.all([loadCollection(currentTab), fetchStats()]);
+          const refreshed = await apiRequest(`/api/${targetCol}`);
+          collectionData[targetCol] = Array.isArray(refreshed) ? refreshed : (refreshed[targetCol] || []);
+          if (detailViewEventId && targetCol === "events") {
+            await Promise.all([openEventDetailView(detailViewEventId), fetchStats()]);
+          } else {
+            await Promise.all([refreshActiveViewFromServer(), fetchStats()]);
+          }
         } catch (err) { showToast("Error saving: " + err.message); }
       });
     }
@@ -2090,7 +2519,10 @@
         try {
           await apiRequest(`/api/${collection}/${id}`, "DELETE");
           showToast("Item deleted");
-          await Promise.all([loadCollection(collection), fetchStats()]);
+          if (detailViewEventId === id) detailViewEventId = null;
+          const refreshed = await apiRequest(`/api/${collection}`);
+          collectionData[collection] = Array.isArray(refreshed) ? refreshed : (refreshed[collection] || []);
+          await Promise.all([refreshActiveViewFromServer(), fetchStats()]);
         } catch (err) { showToast("Delete failed: " + err.message); }
       });
     }

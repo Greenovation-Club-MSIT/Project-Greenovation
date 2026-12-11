@@ -506,6 +506,9 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
               <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
                 Complete authentication before accessing the form. Issues a 30-minute session token that automatically terminates when you leave the site.
               </p>
+              <p className="font-mono text-[11px] text-valo-green/85 mt-2">
+                Note: Authentication usually takes 10&ndash;15 seconds. Please wait patiently while verification completes.
+              </p>
             </div>
 
             {/* Honeypot trap field */}

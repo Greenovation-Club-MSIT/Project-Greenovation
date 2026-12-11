@@ -60,6 +60,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   const [honeypot, setHoneypot] = useState('');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
+  const [serverOnePerIp, setServerOnePerIp] = useState(false);
   const [vpnBlockedReason, setVpnBlockedReason] = useState('');
   const [checkingStatus, setCheckingStatus] = useState(false);
 
@@ -88,6 +89,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       }
       const st = data.scopeState;
       if (st) {
+        setServerOnePerIp(Boolean(st.oneSubmissionPerIp));
         setAlreadySubmitted(Boolean(st.alreadySubmitted));
         setVpnBlockedReason(st.vpnBlocked ? st.vpnReason || 'VPN / Proxy detected' : '');
       }
@@ -507,7 +509,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   );
 
   if (formState === 'success') {
-    const singlePerIp = oneSubmissionPerIp || alreadySubmitted;
+    const singlePerIp = Boolean(oneSubmissionPerIp || serverOnePerIp || alreadySubmitted);
     return (
       <>
         <motion.div
@@ -525,12 +527,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
             {successMessage}
             {!singlePerIp && ' Would you like to submit another response?'}
           </p>
-          {singlePerIp ? (
-            <div className="inline-flex items-center gap-2 px-4 py-2 border border-valo-green/35 bg-valo-green/10 font-mono text-[11px] uppercase tracking-wider text-valo-green">
-              <Lock size={13} />
-              <span>1 Submission Per IP Policy Enforced</span>
-            </div>
-          ) : (
+          {!singlePerIp && (
             <ValoButton
               type="button"
               onClick={() => setAuthModalOpen(true)}

@@ -16,8 +16,11 @@ export interface SiteConfig {
     applyLink: string;
     submitUrl?: string;
     sheetUrl?: string;
+    registerButtonLabel?: string;
+    submitButtonLabel?: string;
     oneSubmissionPerIp?: boolean;
     blockVpn?: boolean;
+    showResultsAfterEnd?: boolean;
     formFields?: FormField[];
   };
   contact: {

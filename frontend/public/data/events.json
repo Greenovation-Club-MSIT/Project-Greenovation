@@ -93,6 +93,7 @@
       "notice": "Testing",
       "oneSubmissionPerIp": true,
       "blockVpn": true,
+      "showResultsAfterEnd": true,
       "formFields": [
         {
           "id": "full_name",

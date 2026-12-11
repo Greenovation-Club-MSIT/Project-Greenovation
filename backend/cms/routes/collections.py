@@ -15,6 +15,7 @@ from ..db import (
     event_submissions_col,
     form_destinations_col,
     form_ip_locks_col,
+    poll_tallies_col,
     read_data_file,
     settings_col,
     submission_logs_col,
@@ -126,8 +127,11 @@ def _sanitize_form_config(raw_cfg: dict | None, fallback_heading: str = "REGISTR
     return {
         "heading": str(cfg.get("heading") or fallback_heading)[:120],
         "notice": str(cfg.get("notice") or "")[:600],
+        "registerButtonLabel": str(cfg.get("registerButtonLabel") or "")[:80],
+        "submitButtonLabel": str(cfg.get("submitButtonLabel") or "")[:80],
         "oneSubmissionPerIp": bool(cfg.get("oneSubmissionPerIp", False)),
         "blockVpn": bool(cfg.get("blockVpn", False)),
+        "showResultsAfterEnd": bool(cfg.get("showResultsAfterEnd", False)),
         "formFields": _sanitize_form_fields(cfg.get("formFields")),
     }
 
@@ -213,6 +217,27 @@ def _resolve_request_geo(client_ip: str, raw_tz: str | None = None) -> tuple[str
     return location[:160], country[:80]
 
 
+def _record_external_choice_tallies(scope: str, clean_answers: dict, form_fields: list[dict] | None) -> None:
+    choice_labels = {
+        str(f.get("label") or "").strip()
+        for f in (form_fields or [])
+        if isinstance(f, dict) and str(f.get("type") or "").strip().lower() in ("poll", "radio", "checkbox", "select")
+    }
+    for label, val in clean_answers.items():
+        if choice_labels and label not in choice_labels:
+            continue
+        selected = val if isinstance(val, list) else ([val] if val not in (None, "") else [])
+        for item in selected:
+            opt = str(item).strip()
+            if not opt:
+                continue
+            poll_tallies_col.update_one(
+                {"scope": scope, "label": label, "option": opt},
+                {"$inc": {"count": 1}},
+                upsert=True,
+            )
+
+
 def _record_form_submission(
     answers: dict,
     destination_url: str,
@@ -223,6 +248,7 @@ def _record_form_submission(
     browser: str | None = None,
     timezone_str: str | None = None,
     extra_doc: dict | None = None,
+    form_fields: list[dict] | None = None,
 ) -> tuple[int, dict]:
     clean_answers = _clean_answers_dict(answers)
     if not clean_answers:
@@ -255,6 +281,7 @@ def _record_form_submission(
                     },
                 )
                 storage_name = sheet_res.get("target", "google_sheets")
+                _record_external_choice_tallies(scope, clean_answers, form_fields)
                 submission_logs_col.insert_one(
                     {
                         "id": f"log_{int(time.time() * 1000)}_{secrets.token_hex(3)}",
@@ -295,6 +322,7 @@ def _record_form_submission(
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if resp.status >= 400:
                     raise RuntimeError(f"Webhook returned HTTP {resp.status}")
+            _record_external_choice_tallies(scope, clean_answers, form_fields)
             submission_logs_col.insert_one(
                 {
                     "id": f"log_{int(time.time() * 1000)}_{secrets.token_hex(3)}",
@@ -396,8 +424,11 @@ def site_config_route():
                 "openHeading": str(rec.get("openHeading") if "openHeading" in rec else current_rec.get("openHeading") or "RECRUITMENT INTAKE")[:120],
                 "openNotice": str(rec.get("openNotice") if "openNotice" in rec else current_rec.get("openNotice") or "")[:600],
                 "applyLink": str(rec.get("applyLink") or "")[:300],
+                "registerButtonLabel": str(rec.get("registerButtonLabel") or "")[:80],
+                "submitButtonLabel": str(rec.get("submitButtonLabel") or "")[:80],
                 "oneSubmissionPerIp": bool(rec.get("oneSubmissionPerIp", False)),
                 "blockVpn": bool(rec.get("blockVpn", False)),
+                "showResultsAfterEnd": bool(rec.get("showResultsAfterEnd", False)),
                 "formFields": form_fields,
             }
         else:
@@ -458,28 +489,233 @@ def sheets_status():
     return json_response(200, get_sheets_integration_status())
 
 
+def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict | None:
+    clean_scope = str(scope or "recruitment").strip()
+    is_event = clean_scope.startswith("events:")
+    heading = "Recruitment Intake"
+    notice = ""
+    form_fields: list[dict] = []
+    has_sheet = False
+    is_ended = False
+    show_results_after_end = False
+
+    if is_event:
+        event_id = clean_scope.split(":", 1)[1]
+        events = (read_collection_for_request("events", expected_id=event_id) if use_live_request else read_data_file("events.json")) or []
+        ev_list = events if isinstance(events, list) else (events.get("events") or [])
+        ev = next((e for e in ev_list if isinstance(e, dict) and e.get("id") == event_id), None)
+        if not ev:
+            return None
+        cfg = ev.get("formConfig") or {}
+        heading = str(cfg.get("heading") or ev.get("title") or "Event Form")
+        notice = str(cfg.get("notice") or "")
+        form_fields = cfg.get("formFields") or []
+        show_results_after_end = bool(cfg.get("showResultsAfterEnd", False))
+        has_sheet = bool(_get_form_destination(clean_scope) or str(cfg.get("sheetUrl") or cfg.get("submitUrl") or "").strip())
+        end_ts = ev.get("endTime")
+        if end_ts not in (None, ""):
+            end_sec = float(end_ts) / 1000.0 if float(end_ts) > 10_000_000_000 else float(end_ts)
+            is_ended = time.time() > end_sec
+        subs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+    else:
+        cfg_data = (read_collection_for_request("site_config") if use_live_request else read_data_file("site_config.json")) or {}
+        rec = cfg_data.get("recruitment") or {}
+        heading = str(rec.get("openHeading") or rec.get("heading") or "Recruitment Intake")
+        notice = str(rec.get("openNotice") or rec.get("notice") or "")
+        form_fields = rec.get("formFields") or []
+        show_results_after_end = bool(rec.get("showResultsAfterEnd", False))
+        has_sheet = bool(_get_form_destination("recruitment") or str(rec.get("sheetUrl") or rec.get("submitUrl") or "").strip())
+        is_ended = not bool(rec.get("isOpen", False))
+        subs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+
+    logs = list(submission_logs_col.find({"scope": clean_scope}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+    tallies = list(poll_tallies_col.find({"scope": clean_scope}, {"_id": 0}))
+
+    choice_counts: dict[str, dict[str, int]] = {}
+    text_answers: dict[str, list[dict]] = {}
+    country_counts: dict[str, int] = {}
+
+    for d in subs:
+        c = str(d.get("country") or "Unknown").strip() or "Unknown"
+        country_counts[c] = country_counts.get(c, 0) + 1
+        ans = d.get("answers") or {}
+        for label, val in ans.items():
+            if isinstance(val, list):
+                bucket = choice_counts.setdefault(label, {})
+                for item in val:
+                    s = str(item).strip()
+                    if s:
+                        bucket[s] = bucket.get(s, 0) + 1
+            elif val not in (None, ""):
+                s = str(val).strip()
+                bucket = choice_counts.setdefault(label, {})
+                bucket[s] = bucket.get(s, 0) + 1
+                text_answers.setdefault(label, []).append({
+                    "id": d.get("id", ""),
+                    "value": s,
+                    "submittedAt": d.get("submittedAt", ""),
+                    "country": c,
+                })
+
+    for l in logs:
+        c = str(l.get("country") or "Unknown").strip() or "Unknown"
+        country_counts[c] = country_counts.get(c, 0) + 1
+
+    for t in tallies:
+        lbl = str(t.get("label") or "").strip()
+        opt = str(t.get("option") or "").strip()
+        cnt = int(t.get("count") or 0)
+        if lbl and opt and cnt > 0:
+            bucket = choice_counts.setdefault(lbl, {})
+            bucket[opt] = bucket.get(opt, 0) + cnt
+
+    question_stats = []
+    seen_labels = set()
+    all_fields = list(form_fields or [])
+    for extra_lbl in choice_counts.keys():
+        if not any(isinstance(f, dict) and f.get("label") == extra_lbl for f in all_fields):
+            all_fields.append({"id": extra_lbl, "label": extra_lbl, "type": "poll", "options": list(choice_counts[extra_lbl].keys())})
+
+    for f in all_fields:
+        if not isinstance(f, dict):
+            continue
+        label = str(f.get("label") or "").strip()
+        if not label or label in seen_labels:
+            continue
+        seen_labels.add(label)
+        ftype = str(f.get("type") or "text").strip().lower()
+        is_choice = ftype in ("poll", "radio", "checkbox", "select")
+        opt_images = f.get("optionImages") if isinstance(f.get("optionImages"), dict) else {}
+
+        if is_choice:
+            counts_map = dict(choice_counts.get(label) or {})
+            for opt in (f.get("options") or []):
+                opt_s = str(opt).strip()
+                if opt_s and opt_s not in counts_map:
+                    counts_map[opt_s] = 0
+            total_votes = sum(counts_map.values())
+            sorted_opts = sorted(counts_map.items(), key=lambda kv: (-kv[1], kv[0]))
+            rankings = []
+            for idx, (opt_name, cnt) in enumerate(sorted_opts, start=1):
+                pct = round((cnt / total_votes) * 100.0, 1) if total_votes > 0 else 0.0
+                rankings.append({
+                    "rank": idx,
+                    "option": opt_name,
+                    "count": cnt,
+                    "percentage": pct,
+                    "image": opt_images.get(opt_name, ""),
+                })
+            question_stats.append({
+                "id": f.get("id") or label,
+                "label": label,
+                "type": ftype,
+                "isChoice": True,
+                "isPoll": ftype == "poll",
+                "image": f.get("image") or "",
+                "options": [str(o) for o in (f.get("options") or [])],
+                "optionImages": opt_images,
+                "totalVotes": total_votes,
+                "rankings": rankings,
+            })
+        else:
+            vals = text_answers.get(label, [])
+            question_stats.append({
+                "id": f.get("id") or label,
+                "label": label,
+                "type": ftype,
+                "isChoice": False,
+                "isPoll": False,
+                "image": f.get("image") or "",
+                "options": [],
+                "optionImages": {},
+                "totalResponses": len(vals),
+                "responses": vals,
+            })
+
+    country_breakdown = [
+        {"country": k, "count": v}
+        for k, v in sorted(country_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+    return {
+        "scope": clean_scope,
+        "heading": heading,
+        "notice": notice,
+        "totalResponses": len(subs) + len(logs),
+        "mongoResponsesCount": len(subs),
+        "sheetLogsCount": len(logs),
+        "hasSheet": has_sheet,
+        "isEnded": is_ended,
+        "showResultsAfterEnd": show_results_after_end,
+        "fields": all_fields,
+        "questionStats": question_stats,
+        "countryBreakdown": country_breakdown,
+        "submissions": subs,
+        "telemetryLogs": logs,
+    }
+
+
+@collections_bp.route("/api/forms/analytics", methods=["GET"])
+def get_form_admin_analytics():
+    if not get_current_user():
+        return error_response(401, "Administrative authorization required")
+    scope = str(request.args.get("scope") or "recruitment").strip()
+    stats = _compute_scope_analytics(scope, use_live_request=False)
+    if not stats:
+        return error_response(404, "Form not found.")
+    return json_response(200, stats)
+
+
+@collections_bp.route("/api/forms/public-results", methods=["GET"])
+def get_public_form_results():
+    scope = str(request.args.get("scope") or "recruitment").strip()
+    stats = _compute_scope_analytics(scope, use_live_request=True)
+    if not stats:
+        return error_response(404, "Form not found.")
+    if not stats["showResultsAfterEnd"]:
+        return error_response(403, "Results viewing is not enabled for this form.")
+    if not stats["isEnded"]:
+        return error_response(403, "Results will be visible only after the form deadline ends.")
+
+    public_questions = [
+        {
+            "id": q["id"],
+            "label": q["label"],
+            "type": q["type"],
+            "isChoice": q["isChoice"],
+            "isPoll": q["isPoll"],
+            "image": q["image"],
+            "totalVotes": q.get("totalVotes", q.get("totalResponses", 0)),
+            "rankings": q.get("rankings", []),
+        }
+        for q in stats["questionStats"]
+        if q["isChoice"]
+    ]
+    return json_response(
+        200,
+        {
+            "scope": stats["scope"],
+            "heading": stats["heading"],
+            "notice": stats["notice"],
+            "totalResponses": stats["totalResponses"],
+            "ended": True,
+            "questions": public_questions,
+            "countryBreakdown": stats["countryBreakdown"],
+        },
+    )
+
+
 @collections_bp.route("/api/polls/results", methods=["GET"])
 def get_poll_results():
     scope = str(request.args.get("scope") or "recruitment").strip()
-    if scope.startswith("events:"):
-        event_id = scope.split(":", 1)[1]
-        docs = list(event_submissions_col.find({"eventId": event_id}, {"answers": 1}))
-    else:
-        docs = list(submissions_col.find({}, {"answers": 1}))
-
-    counts: dict[str, dict[str, int]] = {}
-    for d in docs:
-        ans = d.get("answers") or {}
-        for label, val in ans.items():
-            bucket = counts.setdefault(label, {})
-            if isinstance(val, list):
-                for item in val:
-                    s = str(item)
-                    bucket[s] = bucket.get(s, 0) + 1
-            elif val not in (None, ""):
-                s = str(val)
-                bucket[s] = bucket.get(s, 0) + 1
-    return json_response(200, {"scope": scope, "results": counts, "totalSubmissions": len(docs)})
+    analytics = _compute_scope_analytics(scope, use_live_request=True)
+    if not analytics:
+        return json_response(200, {"scope": scope, "results": {}, "totalSubmissions": 0})
+    counts = {
+        q["label"]: {r["option"]: r["count"] for r in q["rankings"]}
+        for q in analytics["questionStats"]
+        if q.get("isChoice")
+    }
+    return json_response(200, {"scope": scope, "results": counts, "totalSubmissions": analytics["totalResponses"]})
 
 
 def _execute_protected_submission(
@@ -585,6 +821,7 @@ def _execute_protected_submission(
             browser=browser,
             timezone_str=tz,
             extra_doc=extra_doc,
+            form_fields=form_fields,
         )
         return json_response(status_code, payload)
     finally:

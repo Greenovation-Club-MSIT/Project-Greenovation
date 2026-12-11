@@ -493,7 +493,21 @@ export const EventsSection: React.FC = () => {
                             }
                           }}
                         >
-                          Initialize Registration
+                          {selectedEvent.formConfig?.registerButtonLabel?.trim() || 'Initialize Registration'}
+                        </ValoButton>
+                      )}
+
+                      {selectedCat === 'past' && selectedEvent.hasForm && selectedEvent.formConfig?.showResultsAfterEnd && (
+                        <ValoButton
+                          className="w-full"
+                          onClick={() => {
+                            valoAudio.playClick();
+                            const targetId = encodeURIComponent(selectedEvent.id);
+                            setSelectedEvent(null);
+                            navigate(`/events/${targetId}/register`);
+                          }}
+                        >
+                          View Results
                         </ValoButton>
                       )}
                     </div>

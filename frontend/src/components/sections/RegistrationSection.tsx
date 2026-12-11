@@ -4,6 +4,7 @@ import { FormField } from '../../types';
 import { useSiteConfig } from '../../utils/siteConfig';
 import { formatRemainingDuration, getStoredFormSession, useFormSession } from '../../utils/submissionAuth';
 import { DynamicForm } from '../ui/DynamicForm';
+import { FormResultsViewer } from '../ui/FormResultsViewer';
 import { HumanAuthModal } from '../ui/HumanAuthModal';
 import { SectionHeader, ValoButton } from '../ui/Shared';
 
@@ -22,6 +23,7 @@ export const RegistrationSection: React.FC = () => {
   const [extAuthOpen, setExtAuthOpen] = useState(false);
 
   const isOpen = Boolean(recruitment.isOpen);
+  const showEndedResults = !isOpen && Boolean(recruitment.showResultsAfterEnd);
   const fields = recruitment.formFields && recruitment.formFields.length > 0 ? recruitment.formFields : FALLBACK_OPEN_FIELDS;
   const useExternalOnly = isOpen && Boolean(recruitment.applyLink?.trim());
 
@@ -48,7 +50,7 @@ export const RegistrationSection: React.FC = () => {
             {`// PROTOCOL_ENROLLMENT_v4.2\nAUTH_KEY: GREEN_INIT\nLEVEL: ECO_CERTIFIED`}
           </div>
 
-          {!isOpen && (
+          {!isOpen && !showEndedResults && (
             <div className="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-center select-none overflow-hidden">
               <div className="relative z-10 px-8 py-5 border-2 border-valo-green/60 bg-[#0d1210]/90 backdrop-blur-md clip-path-valo shadow-2xl shadow-black/80 flex flex-col items-center text-center max-w-sm mx-4">
                 <span className="font-mono text-[10px] md:text-xs tracking-[0.35em] uppercase text-valo-green mb-1 font-bold">
@@ -64,7 +66,12 @@ export const RegistrationSection: React.FC = () => {
             </div>
           )}
 
-          {useExternalOnly ? (
+          {showEndedResults ? (
+            <FormResultsViewer
+              scope="recruitment"
+              fallbackTitle={recruitment.openHeading || recruitment.heading || 'Intake Results'}
+            />
+          ) : useExternalOnly ? (
             <div className="relative z-20 flex flex-col items-center justify-center text-center py-8">
               <span className="font-mono text-[10px] md:text-xs tracking-[0.35em] uppercase text-valo-green mb-2 font-bold">
                 // INTAKE PROTOCOL ACTIVE //
@@ -96,7 +103,7 @@ export const RegistrationSection: React.FC = () => {
                 </div>
               ) : (
                 <ValoButton onClick={() => setExtAuthOpen(true)}>
-                  <span>Initialize Registration</span>
+                  <span>{recruitment.registerButtonLabel?.trim() || 'Initialize Registration'}</span>
                   <ExternalLink size={16} />
                 </ValoButton>
               )}
@@ -124,6 +131,7 @@ export const RegistrationSection: React.FC = () => {
                 notice={isOpen ? recruitment.openNotice : undefined}
                 oneSubmissionPerIp={Boolean(recruitment.oneSubmissionPerIp)}
                 blockVpn={Boolean(recruitment.blockVpn)}
+                submitLabel={recruitment.submitButtonLabel?.trim() || undefined}
                 disabled={!isOpen}
                 showHeader={isOpen}
               />

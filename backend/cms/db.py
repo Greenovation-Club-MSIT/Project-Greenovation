@@ -29,6 +29,7 @@ form_challenges_col = db["form_challenges"]
 form_sessions_col = db["form_sessions"]
 ip_reputation_cache_col = db["ip_reputation_cache"]
 form_ip_locks_col = db["form_ip_locks"]
+poll_tallies_col = db["poll_tallies"]
 
 
 _repo_changes_lock = threading.Lock()
