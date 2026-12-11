@@ -91,8 +91,11 @@
     "formConfig": {
       "heading": "Holy shit Registration",
       "notice": "",
-      "oneSubmissionPerIp": false,
+      "registerButtonLabel": "Initialize Voting",
+      "submitButtonLabel": "Complete Submission",
+      "oneSubmissionPerIp": true,
       "blockVpn": true,
+      "showResultsAfterEnd": true,
       "formFields": [
         {
           "id": "q_1796243109533_607",

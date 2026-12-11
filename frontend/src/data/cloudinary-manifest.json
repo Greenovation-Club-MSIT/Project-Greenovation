@@ -66,11 +66,6 @@
       "version": 1796727302,
       "hash": "d101f9c31f983eb34b762364ffff8acb06d6c736"
     },
-    "/images/events/20261106_OHR_PipiwaiTrail_EN-IN0566152296_UHD_bi_1796728610047_bc35a66b.jpg": {
-      "publicId": "gcmsit/images/events/20261106_OHR_PipiwaiTrail_EN-IN0566152296_UHD_bi_1796728610047_bc35a66b",
-      "version": 1796728633,
-      "hash": "d101f9c31f983eb34b762364ffff8acb06d6c736"
-    },
     "/images/events/5_1796238783887_3fb41114.jpg": {
       "publicId": "gcmsit/images/events/5_1796238783887_3fb41114",
       "version": 1796238869,
@@ -84,6 +79,11 @@
     "/images/events/5_1796238800357_15d91007.jpg": {
       "publicId": "gcmsit/images/events/5_1796238800357_15d91007",
       "version": 1796238869,
+      "hash": "925ac3b89e50f68d066c1e6c5cb8425b33f180dd"
+    },
+    "/images/events/5_1796904397631_55ef39ca.jpg": {
+      "publicId": "gcmsit/images/events/5_1796904397631_55ef39ca",
+      "version": 1796904430,
       "hash": "925ac3b89e50f68d066c1e6c5cb8425b33f180dd"
     },
     "/images/events/Clean Air.jpeg": {

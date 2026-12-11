@@ -22,8 +22,11 @@ export interface EventFormConfig {
   heading?: string;
   notice?: string;
   sheetUrl?: string;
+  registerButtonLabel?: string;
+  submitButtonLabel?: string;
   oneSubmissionPerIp?: boolean;
   blockVpn?: boolean;
+  showResultsAfterEnd?: boolean;
   formFields?: FormField[];
 }
 

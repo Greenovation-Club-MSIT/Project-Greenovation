@@ -5,6 +5,7 @@ import { Event } from '../types';
 import { fetchCollectionData, getTrustedNowMs } from '../utils/api';
 import { CloudImage } from '../components/ui/CloudImage';
 import { DynamicForm } from '../components/ui/DynamicForm';
+import { FormResultsViewer } from '../components/ui/FormResultsViewer';
 import { SectionHeader } from '../components/ui/Shared';
 
 const toMilliseconds = (timestamp: number): number =>
@@ -30,6 +31,7 @@ export const EventRegisterPage: React.FC = () => {
 
   const isPast = event ? getTrustedNowMs() > toMilliseconds(event.endTime) : false;
   const formAvailable = Boolean(event && event.hasForm && !isPast);
+  const showEndedResults = Boolean(event && event.hasForm && isPast && event.formConfig?.showResultsAfterEnd);
 
   return (
     <div className="pt-20 lg:pt-24 min-h-screen pb-24">
@@ -60,6 +62,18 @@ export const EventRegisterPage: React.FC = () => {
             <Link to="/events" className="inline-block px-6 py-3 bg-valo-green text-valo-bg font-display font-bold uppercase tracking-widest text-xs clip-path-valo">
               Browse Events
             </Link>
+          </div>
+        ) : showEndedResults && event ? (
+          <div className="bg-[#0b1411] p-8 md:p-12 clip-path-valo valo-border">
+            <FormResultsViewer
+              scope={`events:${event.id}`}
+              fallbackTitle={event.formConfig?.heading || event.title}
+            />
+            <div className="mt-8 pt-6 border-t border-white/10 text-center">
+              <Link to="/events" className="inline-block px-6 py-3 bg-valo-green text-valo-bg font-display font-bold uppercase tracking-widest text-xs clip-path-valo">
+                Return to Events
+              </Link>
+            </div>
           </div>
         ) : !formAvailable ? (
           <div className="bg-[#0b1411] p-12 clip-path-valo valo-border text-center">
@@ -111,7 +125,7 @@ export const EventRegisterPage: React.FC = () => {
                 notice={event.formConfig?.notice}
                 oneSubmissionPerIp={Boolean(event.formConfig?.oneSubmissionPerIp)}
                 blockVpn={Boolean(event.formConfig?.blockVpn)}
-                submitLabel="Complete Registration"
+                submitLabel={event.formConfig?.submitButtonLabel?.trim() || 'Complete Registration'}
                 successTitle="Registration Confirmed"
                 successMessage={`Your registration for ${event.title} has been submitted.`}
               />
