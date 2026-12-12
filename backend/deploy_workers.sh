@@ -68,7 +68,7 @@ deploy_one() {
 
   # Preserve each environment's live published CMS JSON files
   for file in achievements.json events.json gallery.json magazines.json members.json site_config.json; do
-    if curl -fsSL "$base_url/data/$file" -o "$DIST_DATA_DIR/$file.tmp"; then
+    if curl -fsSL --retry 2 --retry-delay 1 "$base_url/data/$file" -o "$DIST_DATA_DIR/$file.tmp"; then
       mv "$DIST_DATA_DIR/$file.tmp" "$DIST_DATA_DIR/$file"
     else
       rm -f "$DIST_DATA_DIR/$file.tmp"

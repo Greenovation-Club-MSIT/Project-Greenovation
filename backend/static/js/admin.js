@@ -899,8 +899,21 @@
 
     // 2. Members View
     function renderMembersView() {
-      const items = (collectionData.members || []).filter(item => {
-        const matchesFilter = activeFilter === "all" || item.category === activeFilter;
+      const allMembers = collectionData.members || [];
+      const isCurrentMember = (m) => Boolean(m && ["core", "executive", "advisor"].includes(m.category));
+      const counts = {
+        all: allMembers.length,
+        current: allMembers.filter(isCurrentMember).length,
+        core: allMembers.filter(m => m.category === "core").length,
+        executive: allMembers.filter(m => m.category === "executive").length,
+        advisor: allMembers.filter(m => m.category === "advisor").length,
+        faculty: allMembers.filter(m => m.category === "faculty").length,
+        past: allMembers.filter(m => m.category === "past").length,
+      };
+      const items = allMembers.filter(item => {
+        const matchesFilter =
+          activeFilter === "all" ||
+          (activeFilter === "current" ? isCurrentMember(item) : item.category === activeFilter);
         const matchesSearch = !searchQuery || (item.name||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.role || '').toLowerCase().includes(searchQuery.toLowerCase());
         return matchesFilter && matchesSearch;
       });
@@ -915,21 +928,24 @@
             <input type="text" class="search-input" placeholder="Search roster by member name or role..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMembersView();" />
           </div>
           <div class="filter-pills">
-            <button class="pill ${activeFilter==='all'?'active':''}" onclick="activeFilter='all'; renderMembersView();">All (${collectionData.members?.length||0})</button>
-            <button class="pill ${activeFilter==='core'?'active':''}" onclick="activeFilter='core'; renderMembersView();">Core</button>
-            <button class="pill ${activeFilter==='executive'?'active':''}" onclick="activeFilter='executive'; renderMembersView();">Executive</button>
-            <button class="pill ${activeFilter==='advisor'?'active':''}" onclick="activeFilter='advisor'; renderMembersView();">Advisors</button>
-            <button class="pill ${activeFilter==='faculty'?'active':''}" onclick="activeFilter='faculty'; renderMembersView();">Faculty</button>
-            <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderMembersView();">Past</button>
+            <button class="pill ${activeFilter==='all'?'active':''}" onclick="activeFilter='all'; renderMembersView();">All (${counts.all})</button>
+            <button class="pill ${activeFilter==='current'?'active':''}" onclick="activeFilter='current'; renderMembersView();">Current (${counts.current})</button>
+            <button class="pill ${activeFilter==='core'?'active':''}" onclick="activeFilter='core'; renderMembersView();">Core (${counts.core})</button>
+            <button class="pill ${activeFilter==='executive'?'active':''}" onclick="activeFilter='executive'; renderMembersView();">Executive (${counts.executive})</button>
+            <button class="pill ${activeFilter==='advisor'?'active':''}" onclick="activeFilter='advisor'; renderMembersView();">Advisors (${counts.advisor})</button>
+            <button class="pill ${activeFilter==='faculty'?'active':''}" onclick="activeFilter='faculty'; renderMembersView();">Faculty (${counts.faculty})</button>
+            <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderMembersView();">Past (${counts.past})</button>
           </div>
         </div>
         <div class="grid-container">
-          ${items.map(m => `
+          ${items.map(m => {
+            const memberTag = m.category === 'past' ? 'PAST' : (m.category === 'faculty' ? 'FACULTY' : 'CURRENT');
+            return `
             <div class="item-card">
               <div style="display:flex; gap:1rem; align-items:center;">
                 <img src="${sanitizeUrl(m.image, '/images/members/man_buffer.jpg')}" class="card-avatar" onerror="this.src='/images/members/man_buffer.jpg'" />
                 <div style="min-width:0;">
-                  <div class="card-tag">// ${escapeHtml(m.category)}${m.legacy ? ' • FOUNDER' : ''}</div>
+                  <div class="card-tag">// ${memberTag} &bull; ${escapeHtml(m.category)}${m.legacy ? ' • FOUNDER' : ''}</div>
                   <h3 class="card-title" style="margin-bottom:0.2rem;">${escapeHtml(m.name)}</h3>
                   <p style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(m.role)}</p>
                 </div>
@@ -946,7 +962,8 @@
                 </div>
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>`;
     }
 
@@ -1540,14 +1557,35 @@
       let bodyHtml = "";
 
       if (subtab === "summary") {
+        const kpiHtml = `
+          <div class="gf-kpi-grid">
+            <div class="overview-stat-tile">
+              <div class="overview-stat-lbl">Total Responses</div>
+              <div class="overview-stat-val">${d.totalResponses || 0}</div>
+            </div>
+            <div class="overview-stat-tile">
+              <div class="overview-stat-lbl">MongoDB Records</div>
+              <div class="overview-stat-val">${d.mongoResponsesCount || 0}</div>
+            </div>
+            <div class="overview-stat-tile">
+              <div class="overview-stat-lbl">Sheets Telemetry</div>
+              <div class="overview-stat-val">${d.sheetLogsCount || 0}</div>
+            </div>
+            <div class="overview-stat-tile">
+              <div class="overview-stat-lbl">Countries Reached</div>
+              <div class="overview-stat-val">${countries.length}</div>
+            </div>
+          </div>
+        `;
+
         const countryHtml = countries.length ? `
           <div class="gf-card">
             <div style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; color:var(--valo-green); text-transform:uppercase; margin-bottom:0.65rem;">
               Responder Country Breakdown (By IP)
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+            <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
               ${countries.map((c, idx) => `
-                <span style="padding:0.35rem 0.65rem; background:rgba(11,19,27,0.9); border:1px solid ${GF_PALETTE[idx % GF_PALETTE.length]}55; font-family:var(--font-mono); font-size:0.7rem; color:#fff;">
+                <span style="padding:0.4rem 0.75rem; background:rgba(11,19,27,0.9); border:1px solid ${GF_PALETTE[idx % GF_PALETTE.length]}55; font-family:var(--font-mono); font-size:0.74rem; color:#fff;">
                   <strong style="color:${GF_PALETTE[idx % GF_PALETTE.length]};">${escapeHtml(c.country)}</strong>: ${c.count}
                 </span>
               `).join("")}
@@ -1564,15 +1602,15 @@
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.85rem; flex-wrap:wrap;">
                   <div>
                     <span class="card-badge" style="margin-bottom:0.3rem;">${q.isPoll ? "POLL RANKINGS & PIE CHART" : escapeHtml((q.type || "CHOICE").toUpperCase())}</span>
-                    <div style="font-weight:700; font-size:1rem; color:#fff;">${escapeHtml(q.label)}</div>
+                    <div style="font-weight:700; font-size:1.04rem; color:#fff;">${escapeHtml(q.label)}</div>
                   </div>
-                  <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">${q.totalVotes || 0} total vote(s)</div>
+                  <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${q.totalVotes || 0} total vote(s)</div>
                 </div>
                 <div class="gf-chart-layout">
                   <div class="gf-pie" style="background:${pieBg};">
                     <div class="gf-pie-hole">
-                      <span style="font-size:1.1rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
-                      <span style="font-size:0.58rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                      <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
+                      <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
                     </div>
                   </div>
                   <div>
@@ -1581,14 +1619,14 @@
                       const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
                       return `
                         <div class="gf-rank-row">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.8rem;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.82rem;">
                             <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
-                              <span style="font-family:var(--font-mono); font-weight:700; font-size:0.7rem; color:${rankColor};">#${r.rank}</span>
+                              <span style="font-family:var(--font-mono); font-weight:700; font-size:0.72rem; color:${rankColor};">#${r.rank}</span>
                               <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
-                              ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:24px; height:24px; object-fit:cover; border-radius:2px;" />` : ""}
+                              ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:26px; height:26px; object-fit:cover; border-radius:2px;" />` : ""}
                               <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
                             </div>
-                            <span style="font-family:var(--font-mono); font-size:0.72rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
+                            <span style="font-family:var(--font-mono); font-size:0.74rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
                           </div>
                           <div class="gf-rank-bar-bg">
                             <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
@@ -1605,29 +1643,29 @@
           const answers = q.responses || [];
           return `
             <div class="gf-card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.7rem; flex-wrap:wrap;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap;">
                 <div>
                   <span class="card-badge" style="margin-bottom:0.25rem;">${escapeHtml((q.type || "TEXT").toUpperCase())}</span>
-                  <div style="font-weight:700; font-size:0.96rem; color:#fff;">${escapeHtml(q.label)}</div>
+                  <div style="font-weight:700; font-size:1rem; color:#fff;">${escapeHtml(q.label)}</div>
                 </div>
-                <span style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">${answers.length} response(s)</span>
+                <span style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${answers.length} response(s)</span>
               </div>
-              <div style="max-height:185px; overflow-y:auto; display:grid; gap:0.35rem;">
+              <div style="max-height:230px; overflow-y:auto; display:grid; gap:0.4rem;">
                 ${answers.length
                   ? answers.map(a => `
-                      <div style="padding:0.45rem 0.65rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.07); font-size:0.8rem; color:#fff; display:flex; justify-content:space-between; gap:0.5rem;">
+                      <div style="padding:0.5rem 0.72rem; background:var(--valo-bg-deep); border:1px solid rgba(255,255,255,0.07); font-size:0.82rem; color:#fff; display:flex; justify-content:space-between; gap:0.5rem;">
                         <span>${escapeHtml(a.value)}</span>
-                        <span style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-dim); flex-shrink:0;">${escapeHtml(a.country || '')}</span>
+                        <span style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-dim); flex-shrink:0;">${escapeHtml(a.country || '')}</span>
                       </div>
                     `).join("")
-                  : `<div style="font-size:0.76rem; color:var(--text-muted);">${d.hasSheet ? "Responses are routed directly to your connected Google Sheet." : "No responses recorded for this question yet."}</div>`
+                  : `<div style="font-size:0.78rem; color:var(--text-muted);">${d.hasSheet ? "Responses are routed directly to your connected Google Sheet." : "No responses recorded for this question yet."}</div>`
                 }
               </div>
             </div>
           `;
-        }).join("") : `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No questions configured yet.</div>`;
+        }).join("") : `<div class="gf-card" style="font-size:0.82rem; color:var(--text-muted);">No questions configured yet.</div>`;
 
-        bodyHtml = countryHtml + cardsHtml;
+        bodyHtml = `${kpiHtml}${countryHtml}<div class="gf-summary-grid">${cardsHtml}</div>`;
       } else if (subtab === "question") {
         if (!qStats.length) {
           bodyHtml = `<div class="gf-card" style="font-size:0.8rem; color:var(--text-muted);">No questions available.</div>`;
@@ -1918,50 +1956,151 @@
       const fields = cfg.formFields || [];
       const status = computeEventStatus(ev);
       const hasSheet = Boolean(cfg.sheetUrl && cfg.sheetUrl.trim());
+      const siteUrl = deploymentTarget === "test"
+        ? "https://testenvironmentgcmsit.pages.dev"
+        : "https://greenovationclubmsit.pages.dev";
+      const publicRegUrl = `${siteUrl}/events/${encodeURIComponent(ev.id)}/register`;
+      const ctaLabel = (ev.registerButtonLabel || cfg.registerButtonLabel || "").trim() || "Initialize Registration";
+      const redirectUrl = (ev.redirectUrl || cfg.redirectUrl || "").trim();
+
       document.getElementById("app-content").innerHTML = `
-        <div class="settings-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem;">
-            <button type="button" class="btn-ghost" onclick="detailViewEventId=null; switchTab('events');">&larr; Back to Events</button>
-            <div style="display:flex; gap:0.5rem;">
+        <div class="event-detail-shell">
+          <div class="detail-command-bar">
+            <div style="display:flex; align-items:center; gap:0.85rem; flex-wrap:wrap;">
+              <button type="button" class="btn-ghost" onclick="detailViewEventId=null; switchTab('events');">&larr; Back to Events</button>
+              <span class="card-badge">${escapeHtml(status.toUpperCase())}</span>
+              <span style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">ID // ${escapeHtml(ev.id)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              ${ev.hasForm ? `<a href="${sanitizeUrl(publicRegUrl)}" target="_blank" rel="noopener noreferrer" class="btn-sm btn-edit btn-readonly-copy" style="text-decoration:none;">Open Form Route ↗</a>` : ''}
               <button type="button" class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit Event</button>
               <button type="button" class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:220px 1fr; gap:1.5rem; margin-bottom:2rem; align-items:start;">
-            <img src="${sanitizeUrl(ev.image, '/images/events/eco_summit.jpg')}" style="width:100%; aspect-ratio:4/5; object-fit:cover; border:1px solid rgba(22,255,141,0.3);" onerror="this.src='/images/events/eco_summit.jpg'" />
-            <div>
-              <div class="card-tag" style="margin-bottom:0.5rem;">// ${escapeHtml(status)} &bull; ID: ${escapeHtml(ev.id)}</div>
-              <h2 style="font-size:1.75rem; font-weight:700; text-transform:uppercase; margin-bottom:0.6rem;">${escapeHtml(ev.title)}</h2>
-              <p style="font-family:var(--font-mono); font-size:0.78rem; color:var(--valo-green); margin-bottom:0.4rem;">Timing: ${escapeHtml(formatEventTiming(ev))}</p>
-              <p style="font-family:var(--font-mono); font-size:0.78rem; color:var(--text-muted); margin-bottom:0.9rem;">Venue: ${escapeHtml(ev.location || 'MSIT Campus')}</p>
-              <p style="font-size:0.88rem; color:#fff; margin-bottom:0.75rem;">${escapeHtml(ev.description || '')}</p>
-              <p style="font-size:0.82rem; color:var(--text-muted); white-space:pre-line;">${escapeHtml(ev.longDescription || '')}</p>
+          <!-- Section 01: Overview & Operation Briefing -->
+          <section class="detail-section">
+            <div class="detail-section-head">
+              <div>
+                <div class="detail-section-kicker">01 // Operation Briefing &amp; Dossier</div>
+                <h2 class="detail-section-title">${escapeHtml(ev.title)}</h2>
+              </div>
+              <span class="badge-tactical"><span class="pulse-dot"></span><span>${escapeHtml(status)}</span></span>
             </div>
-          </div>
 
-          <div style="padding:1.25rem; background:var(--valo-bg-deep); border:1px solid rgba(22,255,141,0.25); margin-bottom:1.75rem;">
-            <div class="form-label" style="margin-bottom:0.65rem;">Registration Form &amp; Destination Telemetry</div>
-            <div style="font-size:0.84rem; display:grid; gap:0.35rem; margin-bottom:0.85rem;">
-              <div><strong>Form Enabled:</strong> ${ev.hasForm ? '<span style="color:var(--valo-green);">YES</span>' : 'NO'}</div>
-              ${ev.hasForm ? `
-                <div><strong>Form Heading:</strong> ${escapeHtml(cfg.heading || ev.title)}</div>
-                ${cfg.notice ? `<div><strong>Notice:</strong> ${escapeHtml(cfg.notice)}</div>` : ''}
-                <div><strong>Submission Storage:</strong> ${hasSheet ? `<span style="color:var(--valo-green);">Google Sheets / Apps Script</span> (with IP Address &amp; Source columns)` : 'MongoDB (event_submissions)'}</div>
-                ${hasSheet ? `<div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted); word-break:break-all;">Destination URL (hidden on frontend): ${escapeHtml(cfg.sheetUrl)}</div>` : ''}
-                <div><strong>IP Submission Limit:</strong> ${cfg.oneSubmissionPerIp ? '<span style="color:var(--valo-green);">1 Submission / IP</span>' : 'Unlimited'} &bull; <strong>VPN / Proxy Blocker:</strong> ${cfg.blockVpn ? '<span style="color:var(--valo-green);">ACTIVE</span>' : 'OFF'} &bull; <strong>Show Results After End:</strong> ${cfg.showResultsAfterEnd ? '<span style="color:var(--valo-green);">PUBLIC AFTER END</span>' : 'ADMIN ONLY'}</div>
-                <div><strong>Questions &amp; Polls (${fields.length}):</strong> ${fields.map(q => `${escapeHtml(q.label)} [${escapeHtml(q.type)}${q.maxSelections ? `, max ${q.maxSelections}` : ''}]`).join(', ') || 'None'}</div>
-              ` : ''}
+            <div class="detail-hero-grid">
+              <img src="${sanitizeUrl(ev.image, '/images/events/eco_summit.jpg')}" class="detail-poster" onerror="this.src='/images/events/eco_summit.jpg'" />
+              <div>
+                <div class="detail-kpi-strip" style="margin-top:0;">
+                  <div class="overview-stat-tile">
+                    <div class="overview-stat-lbl">Event Timing</div>
+                    <div class="overview-stat-val" style="font-size:0.92rem;">${escapeHtml(formatEventTiming(ev))}</div>
+                  </div>
+                  <div class="overview-stat-tile">
+                    <div class="overview-stat-lbl">Venue / Location</div>
+                    <div class="overview-stat-val" style="font-size:0.92rem;">${escapeHtml(ev.location || 'MSIT Campus')}</div>
+                  </div>
+                  <div class="overview-stat-tile">
+                    <div class="overview-stat-lbl">Registration Engine</div>
+                    <div class="overview-stat-val" style="font-size:0.92rem; color:${ev.hasForm ? 'var(--valo-green)' : (redirectUrl ? '#facc15' : '#ff9ca4')};">
+                      ${ev.hasForm ? 'Built-In Form' : (redirectUrl ? 'External Redirect' : 'Disabled')}
+                    </div>
+                  </div>
+                  <div class="overview-stat-tile">
+                    <div class="overview-stat-lbl">Questions &amp; Polls</div>
+                    <div class="overview-stat-val">${fields.length}</div>
+                  </div>
+                </div>
+
+                <div style="display:grid; gap:0.85rem;">
+                  <div class="detail-spec-card">
+                    <div class="form-label" style="margin-bottom:0.35rem;">Short Summary</div>
+                    <p style="font-size:0.9rem; color:#fff; line-height:1.55;">${escapeHtml(ev.description || 'No short summary provided.')}</p>
+                  </div>
+                  <div class="detail-spec-card">
+                    <div class="form-label" style="margin-bottom:0.35rem;">Full Description</div>
+                    <p style="font-size:0.85rem; color:var(--text-muted); white-space:pre-line; line-height:1.6;">${escapeHtml(ev.longDescription || 'No detailed description provided.')}</p>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
-              <h3 style="font-family:var(--font-mono); font-size:0.84rem; letter-spacing:0.16em; color:var(--valo-green); text-transform:uppercase;">Submissions &amp; Origin Telemetry (IP &amp; Source)</h3>
-              <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadEventSubmissions('${escapeHtml(ev.id)}', 'event-detail-submissions')">Refresh</button>
+          <!-- Section 02: Registration Configuration & Security Rules -->
+          <section class="detail-section">
+            <div class="detail-section-head">
+              <div>
+                <div class="detail-section-kicker">02 // Registration Form, Routing &amp; Guardrails</div>
+                <h3 class="detail-section-title">${ev.hasForm ? escapeHtml(cfg.heading || ev.title) : 'Registration CTA &amp; Routing Settings'}</h3>
+              </div>
+              <span style="font-family:var(--font-mono); font-size:0.72rem; color:${ev.hasForm ? 'var(--valo-green)' : 'var(--text-muted)'};">
+                ${ev.hasForm ? 'ACTIVE REGISTRATION WORKFLOW' : (redirectUrl ? 'EXTERNAL LINK MODE' : 'FORM OFF')}
+              </span>
+            </div>
+
+            <div class="detail-spec-grid">
+              <div class="detail-spec-card">
+                <div class="form-label">Storage &amp; Telemetry Target</div>
+                <div style="font-size:0.88rem; font-weight:700; color:#fff; margin-bottom:0.35rem;">
+                  ${ev.hasForm ? (hasSheet ? '<span style="color:var(--valo-green);">Google Sheets / Apps Script</span>' : 'MongoDB (event_submissions)') : 'N/A (Form Disabled)'}
+                </div>
+                ${hasSheet ? `<div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); word-break:break-all;">Hidden on frontend &bull; ${escapeHtml(cfg.sheetUrl)}</div>` : `<div style="font-size:0.74rem; color:var(--text-muted);">Responses are stored in MongoDB for Analytics &amp; CSV/Graphical inspection.</div>`}
+              </div>
+
+              <div class="detail-spec-card">
+                <div class="form-label">CTA Buttons &amp; Post-Submit Route</div>
+                <div style="font-size:0.84rem; color:#fff; display:grid; gap:0.25rem;">
+                  <div><strong>Register Button:</strong> ${escapeHtml(ctaLabel)}</div>
+                  ${ev.hasForm ? `<div><strong>Submit Button:</strong> ${escapeHtml((cfg.submitButtonLabel || '').trim() || 'Complete Registration')}</div>` : ''}
+                  ${redirectUrl ? `<div style="word-break:break-all;"><strong>Redirect Link:</strong> <a href="${sanitizeUrl(redirectUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green);">${escapeHtml(redirectUrl)}</a></div>` : ''}
+                </div>
+              </div>
+
+              <div class="detail-spec-card">
+                <div class="form-label">Security &amp; Visibility Policy</div>
+                <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-top:0.25rem;">
+                  <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${cfg.oneSubmissionPerIp ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${cfg.oneSubmissionPerIp ? 'var(--valo-green)' : 'var(--text-muted)'};">
+                    ${cfg.oneSubmissionPerIp ? '✓ 1 / IP LIMIT' : '∞ MULTI-SUBMIT PER IP'}
+                  </span>
+                  <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${cfg.blockVpn ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${cfg.blockVpn ? 'var(--valo-green)' : 'var(--text-muted)'};">
+                    ${cfg.blockVpn ? '✓ VPN / TOR BLOCKED' : 'VPN ALLOWED'}
+                  </span>
+                  <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${cfg.showResultsAfterEnd ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${cfg.showResultsAfterEnd ? 'var(--valo-green)' : '#ff9ca4'};">
+                    ${cfg.showResultsAfterEnd ? 'RESULTS PUBLIC AFTER END' : 'RESULTS ADMIN ONLY'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            ${ev.hasForm ? `
+              ${cfg.notice ? `<div style="margin-top:1rem; padding:0.85rem 1rem; background:rgba(11,19,27,0.75); border:1px solid rgba(255,255,255,0.1); font-size:0.82rem; color:var(--text-muted);"><strong style="color:#fff;">Form Notice:</strong> ${escapeHtml(cfg.notice)}</div>` : ''}
+              <div style="margin-top:1rem;">
+                <div class="form-label" style="margin-bottom:0.5rem;">Configured Questions &amp; Polls (${fields.length})</div>
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+                  ${fields.map((q, qIdx) => {
+                    const hasImgs = Boolean(q.image || (q.optionImages && Object.keys(q.optionImages).length));
+                    return `
+                      <span style="padding:0.42rem 0.72rem; background:rgba(11,19,27,0.9); border:1px solid rgba(22,255,141,0.28); font-family:var(--font-mono); font-size:0.7rem; color:#fff;">
+                        <strong style="color:var(--valo-green);">Q${qIdx + 1}</strong> &bull; ${escapeHtml(q.label)} <span style="color:var(--text-muted);">[${escapeHtml(q.type)}${q.required ? ' *' : ''}${q.maxSelections ? `, max ${q.maxSelections}` : ''}${hasImgs ? ', img' : ''}]</span>
+                      </span>
+                    `;
+                  }).join('') || `<span style="font-size:0.78rem; color:var(--text-muted);">No questions added yet.</span>`}
+                </div>
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- Section 03: Unified Analytics, Charts & Responses -->
+          <section class="detail-section">
+            <div class="detail-section-head">
+              <div>
+                <div class="detail-section-kicker">03 // Live Analytics, Charts &amp; Responses</div>
+                <h3 class="detail-section-title">Form Analytics, Poll Rankings &amp; Origin Breakdown</h3>
+              </div>
+              <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadEventSubmissions('${escapeHtml(ev.id)}', 'event-detail-submissions')">↻ Refresh Analytics</button>
             </div>
             <div id="event-detail-submissions"></div>
-          </div>
+          </section>
         </div>`;
       syncBusyUi();
       await loadEventSubmissions(ev.id, "event-detail-submissions");
