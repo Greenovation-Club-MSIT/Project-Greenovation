@@ -1236,7 +1236,15 @@
         const hasOpts = ["select", "radio", "checkbox", "poll"].includes(q.type);
         const hasMaxSel = ["radio", "checkbox", "poll"].includes(q.type);
         const supportsOptImgs = ["radio", "checkbox", "poll"].includes(q.type);
-        const maxSelVal = q.maxSelections ? (q.exactSelections ? `${q.maxSelections}.0` : String(q.maxSelections)) : (q.type === "checkbox" ? "" : "1");
+        const parsedCount = q.maxSelections ? Math.max(1, Math.min(30, parseInt(String(q.maxSelections), 10) || 1)) : 0;
+        const currentInt = q.type === "checkbox" ? parsedCount : Math.max(1, parsedCount || 1);
+        const hasNumericLimit = currentInt > 0;
+        const isExactMode = Boolean(hasNumericLimit && q.exactSelections);
+        const selDesc = !hasNumericLimit
+          ? "Unlimited choices (0 = Any)"
+          : isExactMode
+            ? `User must select exactly ${currentInt} option(s)`
+            : (currentInt === 1 ? "Single selection (up to 1 option)" : `User can select up to ${currentInt} option(s)`);
         const qImgId = `qimg-${scope}-${idx}`;
         const optsList = Array.isArray(q.options) ? q.options : [];
         const optionsBuilderHtml = hasOpts ? `
@@ -1294,12 +1302,25 @@
             </div>
             ${optionsBuilderHtml}
             ${hasMaxSel ? `
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-top:0.55rem; padding:0.5rem 0.65rem; background:rgba(15,25,35,0.65); border:1px solid rgba(22,255,141,0.16); flex-wrap:wrap;">
-                <label style="font-family:var(--font-mono); font-size:0.66rem; color:var(--valo-green); text-transform:uppercase; letter-spacing:0.08em;">
-                  Max Options User Can Choose
-                  <span style="display:block; color:var(--text-dim); font-size:0.6rem; text-transform:none; letter-spacing:0;">${q.type === 'checkbox' ? 'Blank = any, 2 = up to 2, 2.0 = exactly 2' : '1 = single, 2 = up to 2, 2.0 = exactly 2'}</span>
-                </label>
-                <input type="text" inputmode="decimal" class="form-control" style="width:96px; padding:0.35rem 0.55rem; font-size:0.8rem;" placeholder="${q.type === 'checkbox' ? 'Any' : '1'}" value="${escapeHtml(maxSelVal)}" oninput="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-top:0.55rem; padding:0.6rem 0.75rem; background:rgba(15,25,35,0.65); border:1px solid rgba(22,255,141,0.18); flex-wrap:wrap;">
+                <div>
+                  <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--valo-green); text-transform:uppercase; letter-spacing:0.08em; font-weight:700;">
+                    Allowed Selections Per User
+                  </div>
+                  <div style="color:var(--text-dim); font-size:0.64rem; margin-top:0.15rem;">${escapeHtml(selDesc)}</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+                  <div style="display:inline-flex; align-items:center; border:1px solid rgba(22,255,141,0.3); background:var(--valo-bg-deep);">
+                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, -1)" ${(q.type === 'checkbox' ? currentInt === 0 : currentInt <= 1) ? 'disabled' : ''}>&minus;</button>
+                    <input type="number" min="${q.type === 'checkbox' ? 0 : 1}" max="30" step="1" class="form-control" style="width:58px; text-align:center; border:none; padding:0.32rem 0.25rem; font-family:var(--font-mono); font-size:0.84rem; clip-path:none;" value="${currentInt}" onchange="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
+                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, 1)" ${currentInt >= 30 ? 'disabled' : ''}>+</button>
+                  </div>
+                  ${q.type === 'checkbox' ? `<button type="button" class="pill ${currentInt === 0 ? 'active' : ''}" style="padding:0.3rem 0.6rem;" onclick="updateBuilderField('${scope}', ${idx}, 'maxSelections', 0)">Any</button>` : ''}
+                  <div style="display:inline-flex; border:1px solid rgba(255,255,255,0.16); opacity:${hasNumericLimit ? '1' : '0.45'}; pointer-events:${hasNumericLimit ? 'auto' : 'none'};">
+                    <button type="button" class="gf-subtab ${!isExactMode ? 'active' : ''}" style="padding:0.32rem 0.65rem; font-size:0.64rem;" onclick="setBuilderSelectionMode('${scope}', ${idx}, false)">Up To</button>
+                    <button type="button" class="gf-subtab ${isExactMode ? 'active' : ''}" style="padding:0.32rem 0.65rem; font-size:0.64rem;" onclick="setBuilderSelectionMode('${scope}', ${idx}, true)">Exact</button>
+                  </div>
+                </div>
               </div>
             ` : ''}
             <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-top:0.55rem; font-size:0.74rem;">
@@ -1400,6 +1421,27 @@
       renderFormBuilderList(scope);
     }
 
+    function stepBuilderMaxSelections(scope, idx, delta) {
+      const list = formBuilders[scope];
+      if (!list || !list[idx]) return;
+      const item = list[idx];
+      const minVal = item.type === "checkbox" ? 0 : 1;
+      const cur = item.maxSelections ? (parseInt(String(item.maxSelections), 10) || minVal) : minVal;
+      const next = Math.max(minVal, Math.min(30, cur + delta));
+      updateBuilderField(scope, idx, "maxSelections", next);
+    }
+
+    function setBuilderSelectionMode(scope, idx, isExact) {
+      const list = formBuilders[scope];
+      if (!list || !list[idx]) return;
+      const item = list[idx];
+      if (item.type !== "checkbox" && !item.maxSelections) {
+        item.maxSelections = 1;
+      }
+      item.exactSelections = Boolean(item.maxSelections && isExact);
+      renderFormBuilderList(scope);
+    }
+
     function updateBuilderField(scope, idx, prop, val) {
       const list = formBuilders[scope];
       if (!list || !list[idx]) return;
@@ -1407,15 +1449,17 @@
         list[idx].options = String(val || "").split(",").map(s => s.trim()).filter(Boolean);
       } else if (prop === "maxSelections") {
         const raw = String(val ?? "").trim();
-        if (!raw) {
-          list[idx].maxSelections = null;
-          list[idx].exactSelections = false;
+        const isCheckbox = list[idx].type === "checkbox";
+        if (!raw || raw === "0") {
+          list[idx].maxSelections = isCheckbox ? null : 1;
+          if (!list[idx].maxSelections) list[idx].exactSelections = false;
         } else {
-          const isExact = /^\d+\.0+$/.test(raw);
           const parsed = parseInt(raw, 10);
-          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(30, parsed) : null;
-          list[idx].exactSelections = Boolean(list[idx].maxSelections && isExact);
+          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(30, parsed) : (isCheckbox ? null : 1);
+          if (!list[idx].maxSelections) list[idx].exactSelections = false;
         }
+        list[idx].allowMultiple = (list[idx].maxSelections === null && isCheckbox) || (list[idx].maxSelections !== null && list[idx].maxSelections > 1);
+        renderFormBuilderList(scope);
       } else {
         list[idx][prop] = val;
       }
@@ -2081,7 +2125,7 @@
                     const hasImgs = Boolean(q.image || (q.optionImages && Object.keys(q.optionImages).length));
                     return `
                       <span style="padding:0.42rem 0.72rem; background:rgba(11,19,27,0.9); border:1px solid rgba(22,255,141,0.28); font-family:var(--font-mono); font-size:0.7rem; color:#fff;">
-                        <strong style="color:var(--valo-green);">Q${qIdx + 1}</strong> &bull; ${escapeHtml(q.label)} <span style="color:var(--text-muted);">[${escapeHtml(q.type)}${q.required ? ' *' : ''}${q.maxSelections ? `, max ${q.maxSelections}` : ''}${hasImgs ? ', img' : ''}]</span>
+                        <strong style="color:var(--valo-green);">Q${qIdx + 1}</strong> &bull; ${escapeHtml(q.label)} <span style="color:var(--text-muted);">[${escapeHtml(q.type)}${q.required ? ' *' : ''}${q.maxSelections ? (q.exactSelections ? `, exact ${q.maxSelections}` : `, up to ${q.maxSelections}`) : ''}${hasImgs ? ', img' : ''}]</span>
                       </span>
                     `;
                   }).join('') || `<span style="font-size:0.78rem; color:var(--text-muted);">No questions added yet.</span>`}
@@ -2783,12 +2827,42 @@
       }
     }
 
+    let portalClosedBeaconSent = false;
+    function notifyPortalClosing() {
+      if (portalClosedBeaconSent || !currentUser) return;
+      const token = sessionStorage.getItem("greenovation_cms_token");
+      if (!token) return;
+      portalClosedBeaconSent = true;
+      const payload = JSON.stringify({ token });
+      try {
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(`${AUTH_API_PREFIX}/beacon-leave`, new Blob([payload], { type: "text/plain" }));
+          return;
+        }
+      } catch {}
+      try {
+        fetch(`${AUTH_API_PREFIX}/beacon-leave`, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "text/plain", "Authorization": `Bearer ${token}` },
+          body: payload
+        });
+      } catch {}
+    }
+
+    window.addEventListener("beforeunload", notifyPortalClosing);
+
     window.addEventListener("DOMContentLoaded", async () => {
       configurePortalChrome();
+      portalClosedBeaconSent = false;
+      const token = sessionStorage.getItem("greenovation_cms_token");
+      if (!token) {
+        return;
+      }
       try {
         const res = await fetch(`${AUTH_API_PREFIX}/verify`, {
-          headers: { "Authorization": `Bearer ${sessionStorage.getItem("greenovation_cms_token") || ""}` },
-          credentials: "include"
+          headers: { "Authorization": `Bearer ${token}` },
+          cache: "no-store"
         });
         const data = await res.json();
         if (data.authenticated && data.user) {
@@ -2799,6 +2873,8 @@
           currentUser = data.user;
           document.getElementById("gatekeeper").style.display = "none";
           initApp();
+        } else {
+          sessionStorage.removeItem("greenovation_cms_token");
         }
       } catch {
         console.log("Waiting for clearance login...");

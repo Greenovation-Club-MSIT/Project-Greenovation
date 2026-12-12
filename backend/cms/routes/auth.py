@@ -1,4 +1,5 @@
 import hmac
+import json
 import secrets
 from datetime import timedelta, timezone
 
@@ -111,16 +112,8 @@ def _handle_login(forced_role: str | None = None):
             "user": format_user_public(user),
         },
     )
-    is_https = request.headers.get("X-Forwarded-Proto") == "https" or request.is_secure
-    resp.set_cookie(
-        "greenovation_session",
-        token,
-        max_age=SESSION_TTL_SEC,
-        path="/",
-        httponly=True,
-        samesite="Strict",
-        secure=(is_https or IS_PROD),
-    )
+    # Clear any legacy cookie so sessions stay strictly bound to the active portal tab
+    resp.set_cookie("greenovation_session", "", max_age=0, path="/", httponly=True, samesite="Strict")
     return resp
 
 
@@ -375,6 +368,31 @@ def auth_rotate_hash():
 def auth_logout():
     delete_session(get_auth_token())
     resp = json_response(200, {"message": "Session terminated"})
+    resp.set_cookie("greenovation_session", "", max_age=0, path="/", httponly=True, samesite="Strict")
+    return resp
+
+
+@auth_bp.route("/api/auth/beacon-leave", methods=["POST"])
+@auth_bp.route("/api/admin/auth/beacon-leave", methods=["POST"])
+@auth_bp.route("/api/superadmin/auth/beacon-leave", methods=["POST"])
+def auth_beacon_leave():
+    """Schedule prompt session revocation when the Admin/Super Admin tab closes (grace cancels on F5 reload)."""
+    raw_token = get_auth_token()
+    if not raw_token:
+        raw_body = request.get_data(as_text=True) or ""
+        if raw_body:
+            try:
+                parsed = json.loads(raw_body)
+                if isinstance(parsed, dict):
+                    raw_token = str(parsed.get("token") or "").strip()
+            except Exception:
+                pass
+    if raw_token:
+        sessions_col.update_one(
+            {"token_hash": sha256_hex(raw_token)},
+            {"$set": {"pending_close_at": utc_now() + timedelta(seconds=6)}},
+        )
+    resp = json_response(200, {"scheduled": bool(raw_token)})
     resp.set_cookie("greenovation_session", "", max_age=0, path="/", httponly=True, samesite="Strict")
     return resp
 
