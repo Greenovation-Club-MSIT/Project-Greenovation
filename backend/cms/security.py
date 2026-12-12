@@ -171,7 +171,7 @@ def get_auth_token() -> str | None:
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         return auth_header[7:].strip()
-    return request.cookies.get("greenovation_session")
+    return None
 
 
 def create_session(user: dict, client_ip: str, user_agent: str | None) -> tuple[str, int]:
@@ -200,13 +200,23 @@ def get_current_user() -> dict | None:
     session = sessions_col.find_one({"token_hash": sha256_hex(raw_token)})
     if not session:
         return None
+    now = utc_now()
     expires_at = session.get("expires_at")
     if expires_at is not None:
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if utc_now() > expires_at:
+        if now > expires_at:
             sessions_col.delete_one({"_id": session["_id"]})
             return None
+    pending_close = session.get("pending_close_at")
+    if pending_close is not None:
+        if pending_close.tzinfo is None:
+            pending_close = pending_close.replace(tzinfo=timezone.utc)
+        if now > pending_close:
+            sessions_col.delete_one({"_id": session["_id"]})
+            return None
+        # Tab reloaded within grace window -> cancel pending close revocation
+        sessions_col.update_one({"_id": session["_id"]}, {"$unset": {"pending_close_at": ""}})
     return users_col.find_one({"email": session["email"]})
 
 
