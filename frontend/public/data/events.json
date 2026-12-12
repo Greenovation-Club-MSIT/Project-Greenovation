@@ -78,5 +78,52 @@
     "location": "J.C Bose Auditorium, MSIT Campus",
     "image": "/images/events/Orientation.jpeg",
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
+  },
+  {
+    "title": "Testing",
+    "location": "Test Site",
+    "image": "/images/events/6_1797098714466_9695bb6e.jpg",
+    "description": "testing",
+    "longDescription": "test\n",
+    "registerButtonLabel": "",
+    "redirectUrl": "",
+    "startTime": 1797185040,
+    "endTime": 1797188640,
+    "hasForm": true,
+    "formConfig": {
+      "heading": "Testing Registration",
+      "notice": "",
+      "registerButtonLabel": "",
+      "submitButtonLabel": "",
+      "oneSubmissionPerIp": false,
+      "blockVpn": true,
+      "showResultsAfterEnd": true,
+      "formFields": [
+        {
+          "id": "q_1797098744166_871",
+          "label": "Test question",
+          "type": "poll",
+          "required": true,
+          "allowMultiple": true,
+          "maxSelections": 3,
+          "exactSelections": true,
+          "placeholder": "",
+          "image": "",
+          "options": [
+            "Option 1",
+            "Option 2",
+            "Option 3",
+            "Option 4",
+            "Option 5",
+            "Option 6",
+            "Option 7",
+            "Option 8",
+            "Option 9"
+          ],
+          "optionImages": {}
+        }
+      ]
+    },
+    "id": "e_1797098784453"
   }
 ]
