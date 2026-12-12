@@ -1,0 +1,92 @@
+param(
+    [ValidateSet("both", "test", "prod")]
+    [string]$Target = "both",
+    [switch]$SkipBuild
+)
+
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Push-Location $RepoRoot
+
+$DataFiles = @(
+    "achievements.json",
+    "events.json",
+    "gallery.json",
+    "magazines.json",
+    "members.json",
+    "site_config.json"
+)
+
+$Targets = @{
+    test = @{ Project = "testenvironmentgcmsit"; Url = "https://testenvironmentgcmsit.pages.dev" }
+    prod = @{ Project = "greenovationclubmsit"; Url = "https://greenovationclubmsit.pages.dev" }
+}
+
+$TempBundle = Join-Path $env:TEMP ("gcmsit-worker-check-" + [guid]::NewGuid().ToString("N") + ".js")
+$DistDataDir = Join-Path $RepoRoot "frontend\dist\data"
+$BackupDataDir = Join-Path $RepoRoot "frontend\dist\data.deploy-bak"
+
+try {
+    Write-Host "[1/3] Compiling Cloudflare Pages Functions (functions/)..." -ForegroundColor Cyan
+    npx --prefix frontend wrangler pages functions build functions --outfile $TempBundle
+    if ($LASTEXITCODE -ne 0) { throw "Cloudflare Functions build failed." }
+
+    $DistIndex = Join-Path $RepoRoot "frontend\dist\index.html"
+    if (-not $SkipBuild -or -not (Test-Path $DistIndex)) {
+        Write-Host "[2/3] Building frontend bundle..." -ForegroundColor Cyan
+        npm --prefix frontend run build
+        if ($LASTEXITCODE -ne 0) { throw "Frontend build failed." }
+    } else {
+        Write-Host "[2/3] Skipping frontend build (using existing frontend/dist)." -ForegroundColor DarkGray
+    }
+
+    if (Test-Path $DistDataDir) {
+        if (Test-Path $BackupDataDir) { Remove-Item $BackupDataDir -Recurse -Force }
+        Copy-Item $DistDataDir $BackupDataDir -Recurse -Force
+    }
+
+    $Selected = if ($Target -eq "both") { @("test", "prod") } else { @($Target) }
+
+    foreach ($Key in $Selected) {
+        $Cfg = $Targets[$Key]
+        Write-Host "[3/3] Deploying Worker + bundle to $($Cfg.Project) ($Key)..." -ForegroundColor Green
+
+        if (Test-Path $BackupDataDir) {
+            if (Test-Path $DistDataDir) { Remove-Item $DistDataDir -Recurse -Force }
+            Copy-Item $BackupDataDir $DistDataDir -Recurse -Force
+        }
+
+        # Preserve each environment's live published CMS JSON files so Worker deploys never clobber live data
+        foreach ($File in $DataFiles) {
+            $LiveUrl = "$($Cfg.Url)/data/$File"
+            $DestFile = Join-Path $DistDataDir $File
+            try {
+                $Resp = Invoke-WebRequest -UseBasicParsing -Uri $LiveUrl -TimeoutSec 12
+                if ($Resp.StatusCode -eq 200 -and $Resp.Content) {
+                    $null = $Resp.Content | ConvertFrom-Json
+                    $Resp.Content | Set-Content -Path $DestFile -Encoding UTF8 -NoNewline
+                } elseif ($Key -eq "prod" -and $File -eq "events.json") {
+                    throw "Live events.json returned HTTP $($Resp.StatusCode)."
+                }
+            } catch {
+                if ($Key -eq "prod" -and $File -eq "events.json") {
+                    throw "Failed to fetch live $File from $($Cfg.Url); aborting prod deploy to protect live events."
+                }
+                Write-Warning "Could not fetch live $File from $($Cfg.Url); keeping built copy."
+            }
+        }
+
+        npx --prefix frontend wrangler pages deploy frontend/dist --project-name="$($Cfg.Project)" --branch=main --commit-dirty=true
+        if ($LASTEXITCODE -ne 0) { throw "Wrangler deployment failed for $($Cfg.Project)." }
+    }
+
+    Write-Host "Cloudflare Worker deployment complete ($Target)." -ForegroundColor Cyan
+} finally {
+    if (Test-Path $TempBundle) { Remove-Item $TempBundle -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $BackupDataDir) {
+        if (Test-Path $DistDataDir) { Remove-Item $DistDataDir -Recurse -Force -ErrorAction SilentlyContinue }
+        Move-Item $BackupDataDir $DistDataDir -Force
+    }
+    Pop-Location
+}

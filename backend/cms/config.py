@@ -105,6 +105,7 @@ PROXYCHECK_API_KEY = os.environ.get("PROXYCHECK_API_KEY", "").strip()
 IPINFO_TOKEN = os.environ.get("IPINFO_TOKEN", "").strip()
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+FORM_AUTH_SECRET = (os.environ.get("FORM_AUTH_SECRET") or TURNSTILE_SECRET_KEY or FLASK_SECRET_KEY).strip()
 
 PUBLISH_MODE = os.environ.get("PUBLISH_MODE", "auto").strip().lower()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()

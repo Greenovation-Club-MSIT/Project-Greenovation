@@ -84,6 +84,7 @@ def api_health():
             "collections": list(VALID_COLLECTIONS.keys()),
             "keepAlive": get_keep_alive_status(),
             "authQueue": get_auth_queue_status(),
+            "edgeFormAuth": True,
         },
     )
 

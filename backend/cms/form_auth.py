@@ -1,15 +1,19 @@
+import base64
 import hashlib
+import hmac
 import json
 import re
 import secrets
 import time
 import urllib.parse
 import urllib.request
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import request
 
 from .config import (
+    FLASK_SECRET_KEY,
+    FORM_AUTH_SECRET,
     FORM_CHALLENGE_TTL_SEC,
     FORM_SESSION_TTL_SEC,
     TURNSTILE_SECRET_KEY,
@@ -216,9 +220,77 @@ def get_submission_token_from_request(body: dict | None = None) -> str | None:
     return None
 
 
+def _decode_base64url(data: str) -> bytes:
+    padded = data + "=" * ((4 - len(data) % 4) % 4)
+    return base64.urlsafe_b64decode(padded.encode("ascii"))
+
+
+def _verify_edge_session_token(raw_token: str, user_agent: str) -> tuple[dict | None, str]:
+    """Verify a stateless HMAC-SHA256 session token issued by Cloudflare Pages Functions."""
+    parts = raw_token.split(".")
+    if len(parts) != 2 or not parts[0] or not parts[1]:
+        return None, "Verification session expired or invalid. Please re-authenticate."
+
+    payload_b64, sig_b64 = parts
+    candidate_secrets = []
+    for candidate in (FORM_AUTH_SECRET, TURNSTILE_SECRET_KEY, FLASK_SECRET_KEY):
+        clean = str(candidate or "").strip()
+        if clean and clean not in candidate_secrets:
+            candidate_secrets.append(clean)
+
+    if not candidate_secrets:
+        return None, "Edge authentication secret is not configured on backend."
+
+    try:
+        provided_sig = _decode_base64url(sig_b64)
+        sig_valid = any(
+            hmac.compare_digest(
+                hmac.new(sec.encode("utf-8"), payload_b64.encode("utf-8"), hashlib.sha256).digest(),
+                provided_sig,
+            )
+            for sec in candidate_secrets
+        )
+        if not sig_valid:
+            return None, "Verification session expired or invalid. Please re-authenticate."
+        payload = json.loads(_decode_base64url(payload_b64).decode("utf-8"))
+    except Exception:
+        return None, "Verification session expired or invalid. Please re-authenticate."
+
+    if not isinstance(payload, dict) or payload.get("typ") != "form_session":
+        return None, "Verification session expired or invalid. Please re-authenticate."
+
+    try:
+        exp_ms = float(payload.get("exp") or 0)
+    except (TypeError, ValueError):
+        return None, "Verification session expired or invalid. Please re-authenticate."
+
+    if time.time() * 1000.0 > exp_ms:
+        return None, "Your 30-minute verification session has expired. Please re-authenticate."
+
+    bound_ua = payload.get("ua") or payload.get("ipUa")
+    if bound_ua and bound_ua != sha256_hex(user_agent):
+        return None, "Session browser mismatch. Please verify again."
+
+    token_hash = sha256_hex(raw_token)
+    revoked_doc = form_sessions_col.find_one({"token_hash": token_hash}, {"terminated": 1})
+    if revoked_doc and revoked_doc.get("terminated"):
+        return None, "Verification session was terminated. Please re-authenticate."
+
+    return {
+        "token_hash": token_hash,
+        "ua_hash": bound_ua or "",
+        "edge": True,
+        "jti": payload.get("jti"),
+        "expires_at": datetime.fromtimestamp(exp_ms / 1000.0, tz=timezone.utc),
+    }, ""
+
+
 def validate_form_session(raw_token: str | None, client_ip: str, user_agent: str) -> tuple[dict | None, str]:
     if not raw_token:
         return None, "Authentication required before submitting. Please complete authentication."
+
+    if "." in raw_token:
+        return _verify_edge_session_token(raw_token, user_agent)
 
     doc = form_sessions_col.find_one({"token_hash": sha256_hex(raw_token)})
     if not doc or doc.get("terminated"):
@@ -243,7 +315,22 @@ def validate_form_session(raw_token: str | None, client_ip: str, user_agent: str
 def terminate_form_session(raw_token: str | None) -> bool:
     if not raw_token:
         return False
-    res = form_sessions_col.delete_one({"token_hash": sha256_hex(raw_token)})
+    token_hash = sha256_hex(raw_token)
+    if "." in raw_token:
+        expires_at = utc_now() + timedelta(seconds=FORM_SESSION_TTL_SEC)
+        try:
+            payload = json.loads(_decode_base64url(raw_token.split(".", 1)[0]).decode("utf-8"))
+            if isinstance(payload, dict) and payload.get("exp"):
+                expires_at = datetime.fromtimestamp(float(payload["exp"]) / 1000.0, tz=timezone.utc)
+        except Exception:
+            pass
+        form_sessions_col.update_one(
+            {"token_hash": token_hash},
+            {"$set": {"token_hash": token_hash, "terminated": True, "expires_at": expires_at}},
+            upsert=True,
+        )
+        return True
+    res = form_sessions_col.delete_one({"token_hash": token_hash})
     return res.deleted_count > 0
 
 

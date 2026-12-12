@@ -26,6 +26,16 @@ def form_auth_queue_status():
     return json_response(200, {"queue": get_auth_queue_status()})
 
 
+@form_auth_bp.route("/api/form-auth/ip-check", methods=["GET"])
+def form_auth_ip_check():
+    """Lightweight un-queued IP submission check used by Cloudflare Edge when oneSubmissionPerIp is enabled."""
+    scope = str(request.args.get("scope") or "").strip()
+    if not scope or scope == "general":
+        return json_response(200, {"scope": scope or "general", "alreadySubmitted": False})
+    client_ip = get_client_ip()
+    return json_response(200, {"scope": scope, "alreadySubmitted": bool(has_ip_submitted(scope, client_ip))})
+
+
 @form_auth_bp.route("/api/form-auth/status", methods=["GET"])
 @queued_auth
 def form_auth_status():

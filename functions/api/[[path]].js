@@ -49,13 +49,14 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Submission-Token",
 };
 
-function jsonRes(status, payload) {
+function jsonRes(status, payload, extraHeaders = null) {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       ...CORS_HEADERS,
+      ...(extraHeaders || {}),
     },
   });
 }
@@ -133,8 +134,9 @@ function randomHex(byteLen) {
 
 function getSigningSecret(env, url) {
   return (
-    env.FORM_AUTH_SECRET ||
-    env.FLASK_SECRET_KEY ||
+    String(env.FORM_AUTH_SECRET || "").trim() ||
+    String(env.TURNSTILE_SECRET_KEY || "").trim() ||
+    String(env.FLASK_SECRET_KEY || "").trim() ||
     env.CF_PAGES_COMMIT_SHA ||
     `gcmsit-edge-auth-v1:${url.hostname}`
   );
@@ -403,6 +405,136 @@ async function validateEdgeSessionToken(request, env, url, rawToken, uaHash) {
   return { valid: true, payload };
 }
 
+async function buildProxyHeaders(request, env, clientIp) {
+  const proxyHeaders = new Headers(request.headers);
+  proxyHeaders.delete("host");
+  if (request.cf?.asn) proxyHeaders.set("X-CF-ASN", String(request.cf.asn));
+  if (request.cf?.asOrganization) proxyHeaders.set("X-CF-ASOrg", String(request.cf.asOrganization));
+  if (request.cf?.city && !proxyHeaders.has("CF-IPCity")) proxyHeaders.set("CF-IPCity", String(request.cf.city));
+  if (request.cf?.country && !proxyHeaders.has("CF-IPCountry")) proxyHeaders.set("CF-IPCountry", String(request.cf.country));
+
+  const hmacKey = String(env.TURNSTILE_SECRET_KEY || "").trim();
+  if (clientIp && clientIp !== "unknown" && hmacKey) {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const enc = new TextEncoder();
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(hmacKey),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sigBuf = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(`${clientIp}|${ts}`));
+    proxyHeaders.set("X-Proxy-Client-IP", clientIp);
+    proxyHeaders.set("X-Proxy-TS", ts);
+    proxyHeaders.set("X-Proxy-Sig", toBase64Url(new Uint8Array(sigBuf)));
+  }
+  return proxyHeaders;
+}
+
+async function proxyToPrimary(request, env, url, clientIp, options = {}) {
+  const backendBase = (env.BACKEND_URL || "").replace(/\/+$/, "");
+  if (!backendBase) return null;
+
+  const { pathOverride = null, bodyBuf = null, methodOverride = null, timeoutMs = 20000 } = options;
+  const targetUrl = `${backendBase}${pathOverride || `${url.pathname}${url.search}`}`;
+  const method = methodOverride || request.method;
+  const proxyHeaders = await buildProxyHeaders(request, env, clientIp);
+
+  const init = {
+    method,
+    headers: proxyHeaders,
+    signal: AbortSignal.timeout(timeoutMs),
+  };
+  if (!["GET", "HEAD"].includes(method)) {
+    init.body = bodyBuf !== null ? bodyBuf.slice(0) : await request.arrayBuffer();
+  }
+  return await fetch(targetUrl, init);
+}
+
+async function isEdgeFormAuthActive(env, request, url, clientIp) {
+  const backendBase = (env.BACKEND_URL || "").replace(/\/+$/, "");
+  if (!backendBase) return true;
+  if (String(env.FORCE_EDGE_FORM_AUTH || "").toLowerCase() === "true") return true;
+
+  const capKey = `backend_caps/edge_auth/${encodeURIComponent(backendBase)}`;
+  const cached = await cacheGetJson(capKey);
+  if (cached && typeof cached.ready === "boolean") {
+    return cached.ready;
+  }
+
+  let ready = false;
+  try {
+    const healthRes = await proxyToPrimary(request, env, url, clientIp, {
+      pathOverride: "/api/health",
+      methodOverride: "GET",
+      timeoutMs: 3000,
+    });
+    if (healthRes && healthRes.ok) {
+      const data = await healthRes.json().catch(() => null);
+      ready = Boolean(data?.edgeFormAuth);
+    }
+  } catch {
+    ready = false;
+  }
+
+  // Once Render advertises edgeFormAuth=true, cache for 24h; while deploying, recheck every 45s.
+  await cachePutJson(capKey, { ready }, ready ? 86400 : 45);
+  return ready;
+}
+
+async function checkGlobalIpSubmitted(env, request, url, scope, clientIp) {
+  if (await hasEdgeIpSubmitted(scope, clientIp)) return true;
+  const backendBase = (env.BACKEND_URL || "").replace(/\/+$/, "");
+  if (!backendBase || !scope || scope === "general") return false;
+
+  const cacheKey = `ipcheck_v1/${encodeURIComponent(scope)}/${encodeURIComponent(clientIp)}`;
+  const cached = await cacheGetJson(cacheKey);
+  if (cached && typeof cached.submitted === "boolean") {
+    return cached.submitted;
+  }
+
+  try {
+    const res = await proxyToPrimary(request, env, url, clientIp, {
+      pathOverride: `/api/form-auth/ip-check?scope=${encodeURIComponent(scope)}`,
+      methodOverride: "GET",
+      timeoutMs: 2200,
+    });
+    if (res && res.ok) {
+      const data = await res.json().catch(() => null);
+      const submitted = Boolean(data?.alreadySubmitted);
+      if (submitted) {
+        await markEdgeIpSubmitted(scope, clientIp);
+      }
+      await cachePutJson(cacheKey, { submitted }, submitted ? 3600 : 25);
+      return submitted;
+    }
+  } catch {
+    // Fail open on timeout; authoritative /submit still enforces oneSubmissionPerIp
+  }
+  return false;
+}
+
+async function submitToAppsScript(destUrl, request, url, clientIp, userAgent, formFields, answers, body) {
+  const cfLocation = [request.cf?.city, request.cf?.region, request.cf?.country].filter(Boolean).join(", ");
+  const headersList = formFields.map((f) => f.label).filter(Boolean);
+  return await fetch(destUrl, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      submittedAt: new Date().toISOString(),
+      ip: clientIp,
+      country: String(request.cf?.country || "Unknown"),
+      location: cfLocation || body.timezone || "Unknown",
+      browser: body.browser || userAgent || "Unknown",
+      source: body.source || request.headers.get("Referer") || url.origin,
+      headers: headersList.length ? headersList : Object.keys(answers),
+      answers,
+    }),
+  });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -411,59 +543,13 @@ export async function onRequest(context) {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  // If BACKEND_URL is configured on Cloudflare Pages (e.g. Render URL), proxy /api/* transparently
   const backendBase = (env.BACKEND_URL || "").replace(/\/+$/, "");
-  if (backendBase) {
-    const targetUrl = `${backendBase}${url.pathname}${url.search}`;
-    const proxyHeaders = new Headers(request.headers);
-    proxyHeaders.delete("host");
-    if (request.cf?.asn) proxyHeaders.set("X-CF-ASN", String(request.cf.asn));
-    if (request.cf?.asOrganization) proxyHeaders.set("X-CF-ASOrg", String(request.cf.asOrganization));
-    if (request.cf?.city && !proxyHeaders.has("CF-IPCity")) proxyHeaders.set("CF-IPCity", String(request.cf.city));
-    if (request.cf?.country && !proxyHeaders.has("CF-IPCountry")) proxyHeaders.set("CF-IPCountry", String(request.cf.country));
-
-    const realClientIp = getEdgeClientIp(request);
-    const hmacKey = String(env.TURNSTILE_SECRET_KEY || "").trim();
-    if (realClientIp && realClientIp !== "unknown" && hmacKey) {
-      const ts = String(Math.floor(Date.now() / 1000));
-      const enc = new TextEncoder();
-      const cryptoKey = await crypto.subtle.importKey(
-        "raw",
-        enc.encode(hmacKey),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-      );
-      const sigBuf = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(`${realClientIp}|${ts}`));
-      proxyHeaders.set("X-Proxy-Client-IP", realClientIp);
-      proxyHeaders.set("X-Proxy-TS", ts);
-      proxyHeaders.set("X-Proxy-Sig", toBase64Url(new Uint8Array(sigBuf)));
-    }
-
-    const init = { method: request.method, headers: proxyHeaders };
-    if (!["GET", "HEAD"].includes(request.method)) {
-      init.body = await request.arrayBuffer();
-    }
-    try {
-      return await fetch(targetUrl, init);
-    } catch {
-      return jsonRes(502, {
-        error: "Configured BACKEND_URL is temporarily unreachable.",
-        status: 502,
-      });
-    }
-  }
-
-  // Standalone Cloudflare Pages Edge Security & Auth Pipeline
   const clientIp = getEdgeClientIp(request);
   const userAgent = request.headers.get("User-Agent") || "";
   const uaHash = await sha256Hex(userAgent);
   const secret = getSigningSecret(env, url);
 
-  if (url.pathname === "/api/health" && request.method === "GET") {
-    return jsonRes(200, { status: "ok", edge: true });
-  }
-
+  // 1. Static Edge Reads (0 Render hits)
   if (url.pathname === "/api/cloudinary-status" && request.method === "GET") {
     let enabled = true;
     try {
@@ -473,364 +559,565 @@ export async function onRequest(context) {
         if (typeof cfg?.cloudinaryEnabled === "boolean") enabled = cfg.cloudinaryEnabled;
       }
     } catch {}
-    return jsonRes(200, { cloudinaryEnabled: enabled });
+    return jsonRes(200, { cloudinaryEnabled: enabled }, { "X-Edge-Handled": "1" });
   }
 
-  if (url.pathname === "/api/form-auth/status" && request.method === "GET") {
-    const scope = (url.searchParams.get("scope") || "").trim();
-    const rawToken = (request.headers.get("X-Submission-Token") || "").trim();
-    const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
+  // 2. Edge-Cached Public Results & Polls (20s TTL protects Render under burst refreshes)
+  if (
+    request.method === "GET" &&
+    backendBase &&
+    (url.pathname === "/api/forms/public-results" || url.pathname === "/api/polls/results")
+  ) {
+    const scope = (url.searchParams.get("scope") || "recruitment").trim();
+    const cache = getEdgeCache();
+    const cacheReq = new Request(
+      `https://gcmsit-edge-internal.local/results_cache${url.pathname}?scope=${encodeURIComponent(scope)}`,
+      { method: "GET" }
+    );
+    if (cache) {
+      try {
+        const hit = await cache.match(cacheReq);
+        if (hit) {
+          const hitHeaders = new Headers(hit.headers);
+          hitHeaders.set("X-Edge-Cache", "HIT");
+          Object.entries(CORS_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
+          return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+        }
+      } catch {}
+    }
 
-    let scopeState = null;
-    if (scope) {
+    try {
+      const upstream = await proxyToPrimary(request, env, url, clientIp, { timeoutMs: 12000 });
+      if (upstream && upstream.ok && cache) {
+        const bodyText = await upstream.text();
+        const cachedResp = new Response(bodyText, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=20",
+            ...CORS_HEADERS,
+          },
+        });
+        const putPromise = cache.put(cacheReq, cachedResp.clone()).catch(() => {});
+        if (typeof context.waitUntil === "function") context.waitUntil(putPromise);
+        else await putPromise;
+        return new Response(bodyText, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Edge-Cache": "MISS",
+            ...CORS_HEADERS,
+          },
+        });
+      }
+      if (upstream) return upstream;
+    } catch {
+      return jsonRes(502, { error: "Configured BACKEND_URL is temporarily unreachable.", status: 502 });
+    }
+  }
+
+  // 3. Form Auth Endpoints (Edge-first when Render supports Edge HMAC tokens or when standalone)
+  const isFormAuthPath = url.pathname.startsWith("/api/form-auth/");
+  if (isFormAuthPath) {
+    const edgeAuthReady = await isEdgeFormAuthActive(env, request, url, clientIp);
+    if (!edgeAuthReady && backendBase) {
+      try {
+        return await proxyToPrimary(request, env, url, clientIp);
+      } catch {
+        return jsonRes(502, { error: "Configured BACKEND_URL is temporarily unreachable.", status: 502 });
+      }
+    }
+
+    if (url.pathname === "/api/form-auth/queue-status" && request.method === "GET") {
+      return jsonRes(
+        200,
+        { queue: { waiting: 0, active: 0, maxConcurrency: 999, mode: "edge" } },
+        { "X-Edge-Handled": "1" }
+      );
+    }
+
+    if (url.pathname === "/api/form-auth/status" && request.method === "GET") {
+      const scope = (url.searchParams.get("scope") || "").trim();
+      const rawToken = (request.headers.get("X-Submission-Token") || "").trim();
+      const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
+
+      let scopeState = null;
+      if (scope) {
+        const policy = await readEdgeFormPolicy(env, url, scope);
+        const alreadySubmitted = policy.oneSubmissionPerIp
+          ? await checkGlobalIpSubmitted(env, request, url, scope, clientIp)
+          : false;
+        let vpnBlocked = false;
+        let vpnReason = "";
+        if (policy.blockVpn) {
+          const vpn = await checkEdgeVpn(request, clientIp);
+          vpnBlocked = vpn.isVpn;
+          vpnReason = vpn.reason;
+        }
+        scopeState = {
+          scope,
+          oneSubmissionPerIp: policy.oneSubmissionPerIp,
+          blockVpn: policy.blockVpn,
+          alreadySubmitted,
+          vpnBlocked,
+          vpnReason,
+        };
+      }
+
+      const expMs = sess.valid ? Number(sess.payload.exp) : null;
+      return jsonRes(
+        200,
+        {
+          authenticated: sess.valid,
+          expiresAt: expMs,
+          remainingSeconds: expMs ? Math.max(0, Math.floor((expMs - Date.now()) / 1000)) : 0,
+          scopeState,
+        },
+        { "X-Edge-Handled": "1" }
+      );
+    }
+
+    if (url.pathname === "/api/form-auth/challenge" && request.method === "POST") {
+      const uaErr = isSuspiciousUserAgent(userAgent);
+      if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+
+      const rawBuf = await request.arrayBuffer();
+      let body = {};
+      try {
+        body = JSON.parse(new TextDecoder().decode(rawBuf) || "{}");
+      } catch {}
+      if (body?.honeypot || body?.website || body?.fax) {
+        return jsonRes(403, { error: "Automated bot activity detected.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+      }
+
+      const scope = String(body?.scope || "general").trim();
       const policy = await readEdgeFormPolicy(env, url, scope);
-      const alreadySubmitted = Boolean(policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp)));
-      let vpnBlocked = false;
-      let vpnReason = "";
+      if (scope && scope !== "general") {
+        // If an event was just created in MongoDB before static events.json rebuilt, forward challenge to Render
+        if (!policy.exists && scope.startsWith("events:") && backendBase) {
+          try {
+            return await proxyToPrimary(request, env, url, clientIp, { bodyBuf: rawBuf });
+          } catch {
+            return jsonRes(502, { error: "Configured BACKEND_URL is temporarily unreachable.", status: 502 });
+          }
+        }
+        if (!policy.exists) return jsonRes(404, { error: "Target form does not exist.", status: 404 }, { "X-Edge-Handled": "1" });
+        if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 }, { "X-Edge-Handled": "1" });
+      }
+
       if (policy.blockVpn) {
         const vpn = await checkEdgeVpn(request, clientIp);
-        vpnBlocked = vpn.isVpn;
-        vpnReason = vpn.reason;
-      }
-      scopeState = {
-        scope,
-        oneSubmissionPerIp: policy.oneSubmissionPerIp,
-        blockVpn: policy.blockVpn,
-        alreadySubmitted,
-        vpnBlocked,
-        vpnReason,
-      };
-    }
-
-    const expMs = sess.valid ? Number(sess.payload.exp) : null;
-    return jsonRes(200, {
-      authenticated: sess.valid,
-      expiresAt: expMs,
-      remainingSeconds: expMs ? Math.max(0, Math.floor((expMs - Date.now()) / 1000)) : 0,
-      scopeState,
-    });
-  }
-
-  if (url.pathname === "/api/form-auth/challenge" && request.method === "POST") {
-    const uaErr = isSuspiciousUserAgent(userAgent);
-    if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 });
-
-    const body = await request.json().catch(() => ({}));
-    if (body?.honeypot || body?.website || body?.fax) {
-      return jsonRes(403, { error: "Automated bot activity detected.", code: "BOT_DETECTED", status: 403 });
-    }
-
-    const scope = String(body?.scope || "general").trim();
-    const policy = await readEdgeFormPolicy(env, url, scope);
-    if (scope && scope !== "general") {
-      if (!policy.exists) return jsonRes(404, { error: "Target form does not exist.", status: 404 });
-      if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 });
-    }
-
-    if (policy.blockVpn) {
-      const vpn = await checkEdgeVpn(request, clientIp);
-      if (vpn.isVpn) {
-        return jsonRes(403, {
-          error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
-          code: "VPN_BLOCKED",
-          detail: vpn.reason,
-          status: 403,
-        });
-      }
-    }
-
-    if (policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp))) {
-      return jsonRes(409, {
-        error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
-        code: "DUPLICATE_IP_SUBMISSION",
-        status: 409,
-      });
-    }
-
-    const cid = randomHex(16);
-    const powPrefix = randomHex(8);
-    const now = Date.now();
-    const challengeToken = await signPayload(
-      {
-        typ: "form_challenge",
-        cid,
-        scope,
-        ua: uaHash,
-        powPrefix,
-        powDifficulty: 3,
-        iat: now,
-        exp: now + FORM_CHALLENGE_TTL_SEC * 1000,
-      },
-      secret
-    );
-
-    return jsonRes(200, {
-      challengeId: challengeToken,
-      mode: "turnstile",
-      siteKey: String(env.TURNSTILE_SITE_KEY || env.VITE_TURNSTILE_SITE_KEY || "").trim(),
-      pow: { prefix: powPrefix, difficulty: 3 },
-      expiresInSeconds: FORM_CHALLENGE_TTL_SEC,
-    });
-  }
-
-  if (url.pathname === "/api/form-auth/verify" && request.method === "POST") {
-    const uaErr = isSuspiciousUserAgent(userAgent);
-    if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 });
-
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") {
-      return jsonRes(400, { error: "Malformed verification payload.", status: 400 });
-    }
-
-    const honeypot = String(body.honeypot || body.website || body.fax || "").trim();
-    if (honeypot) {
-      return jsonRes(403, { error: "Automated bot activity detected (honeypot triggered).", code: "BOT_DETECTED", status: 403 });
-    }
-
-    const telemetry = body.telemetry;
-    if (!telemetry || typeof telemetry !== "object") {
-      return jsonRes(403, { error: "Browser verification telemetry required.", code: "BOT_DETECTED", status: 403 });
-    }
-    if (telemetry.webdriver === true) {
-      return jsonRes(403, { error: "Automated headless browser detected and blocked.", code: "BOT_DETECTED", status: 403 });
-    }
-    if (
-      Number(telemetry.screenWidth || 0) <= 0 ||
-      Number(telemetry.screenHeight || 0) <= 0 ||
-      Number(telemetry.languagesCount || 0) <= 0
-    ) {
-      return jsonRes(403, { error: "Invalid browser viewport or locale environment.", code: "BOT_DETECTED", status: 403 });
-    }
-
-    const scope = String(body.scope || "general").trim();
-    const policy = await readEdgeFormPolicy(env, url, scope);
-    if (scope && scope !== "general") {
-      if (!policy.exists) return jsonRes(404, { error: "Target form does not exist.", status: 404 });
-      if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 });
-    }
-    if (policy.blockVpn) {
-      const vpn = await checkEdgeVpn(request, clientIp);
-      if (vpn.isVpn) {
-        return jsonRes(403, {
-          error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
-          code: "VPN_BLOCKED",
-          detail: vpn.reason,
-          status: 403,
-        });
-      }
-    }
-    if (policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp))) {
-      return jsonRes(409, {
-        error: "Only 1 submission per IP address is allowed for this form.",
-        code: "DUPLICATE_IP_SUBMISSION",
-        status: 409,
-      });
-    }
-
-    const ch = await verifySignedPayload(String(body.challengeId || ""), secret);
-    if (!ch || ch.typ !== "form_challenge") {
-      return jsonRes(400, { error: "Verification challenge expired or invalid. Please retry.", code: "CHALLENGE_INVALID", status: 400 });
-    }
-    if (Date.now() > Number(ch.exp || 0)) {
-      return jsonRes(400, { error: "Verification challenge expired. Please retry.", code: "CHALLENGE_EXPIRED", status: 400 });
-    }
-    const chBoundUa = ch.ua || ch.ipUa;
-    if (chBoundUa && chBoundUa !== uaHash) {
-      return jsonRes(403, { error: "Challenge browser mismatch. Please refresh verification.", code: "BOT_DETECTED", status: 403 });
-    }
-
-    const chStateKey = `challenge/${ch.cid}`;
-    const chState = (await cacheGetJson(chStateKey)) || { used: false };
-    if (chState.used) {
-      return jsonRes(400, { error: "Verification challenge already consumed. Please retry.", code: "CHALLENGE_INVALID", status: 400 });
-    }
-
-    const turnstileSecret = String(env.TURNSTILE_SECRET_KEY || "").trim();
-    const turnstileToken = String(body.turnstileToken || "").trim();
-    const powNonce = String(body.powNonce || "").trim();
-    if (turnstileToken) {
-      if (!turnstileSecret) {
-        return jsonRes(500, { error: "Authentication secret key is not configured on Cloudflare Pages.", status: 500 });
-      }
-      const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
-      if (isPublicEdgeIp(clientIp)) {
-        verifyBody.set("remoteip", clientIp);
+        if (vpn.isVpn) {
+          return jsonRes(
+            403,
+            {
+              error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
+              code: "VPN_BLOCKED",
+              detail: vpn.reason,
+              status: 403,
+            },
+            { "X-Edge-Handled": "1" }
+          );
+        }
       }
 
-      let tsData = null;
+      if (policy.oneSubmissionPerIp && (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
+        return jsonRes(
+          409,
+          {
+            error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
+            code: "DUPLICATE_IP_SUBMISSION",
+            status: 409,
+          },
+          { "X-Edge-Handled": "1" }
+        );
+      }
+
+      const cid = randomHex(16);
+      const powPrefix = randomHex(8);
+      const now = Date.now();
+      const challengeToken = await signPayload(
+        {
+          typ: "form_challenge",
+          cid,
+          scope,
+          ua: uaHash,
+          powPrefix,
+          powDifficulty: 3,
+          iat: now,
+          exp: now + FORM_CHALLENGE_TTL_SEC * 1000,
+        },
+        secret
+      );
+
+      return jsonRes(
+        200,
+        {
+          challengeId: challengeToken,
+          mode: "turnstile",
+          siteKey: String(env.TURNSTILE_SITE_KEY || env.VITE_TURNSTILE_SITE_KEY || "").trim(),
+          pow: { prefix: powPrefix, difficulty: 3 },
+          expiresInSeconds: FORM_CHALLENGE_TTL_SEC,
+        },
+        { "X-Edge-Handled": "1" }
+      );
+    }
+
+    if (url.pathname === "/api/form-auth/verify" && request.method === "POST") {
+      const uaErr = isSuspiciousUserAgent(userAgent);
+      if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+
+      const rawBuf = await request.arrayBuffer();
+      let body = null;
       try {
-        const tsRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: verifyBody.toString(),
-        });
-        tsData = await tsRes.json();
+        body = JSON.parse(new TextDecoder().decode(rawBuf));
       } catch {
-        return jsonRes(502, { error: "Unable to reach authentication verification service.", code: "TURNSTILE_FAILED", status: 502 });
+        body = null;
+      }
+      if (!body || typeof body !== "object") {
+        return jsonRes(400, { error: "Malformed verification payload.", status: 400 }, { "X-Edge-Handled": "1" });
       }
 
-      if (!tsData?.success) {
-        const errCodes = Array.isArray(tsData?.["error-codes"]) ? tsData["error-codes"].join(", ") : "invalid-input-response";
-        return jsonRes(403, {
-          error: `Authentication check failed (${errCodes}). Please try again.`,
-          code: "TURNSTILE_FAILED",
-          status: 403,
-        });
+      const honeypot = String(body.honeypot || body.website || body.fax || "").trim();
+      if (honeypot) {
+        return jsonRes(403, { error: "Automated bot activity detected (honeypot triggered).", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
       }
-    } else if (powNonce && ch.powPrefix) {
-      const diff = Math.max(2, Number(ch.powDifficulty || 3));
-      const hex = await sha256Hex(`${ch.powPrefix}:${powNonce}`);
-      if (!hex.startsWith("0".repeat(diff))) {
-        return jsonRes(403, { error: "Device verification check failed. Please retry.", code: "POW_FAILED", status: 403 });
+
+      const telemetry = body.telemetry;
+      if (!telemetry || typeof telemetry !== "object") {
+        return jsonRes(403, { error: "Browser verification telemetry required.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
       }
-      if (Number(body.solveMs || 0) < 350) {
-        return jsonRes(403, { error: "Verification completed too rapidly. Please retry.", code: "BOT_DETECTED", status: 403 });
+      if (telemetry.webdriver === true) {
+        return jsonRes(403, { error: "Automated headless browser detected and blocked.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
       }
-    } else {
-      return jsonRes(400, { error: "Please complete authentication verification.", code: "TURNSTILE_FAILED", status: 400 });
-    }
+      if (
+        Number(telemetry.screenWidth || 0) <= 0 ||
+        Number(telemetry.screenHeight || 0) <= 0 ||
+        Number(telemetry.languagesCount || 0) <= 0
+      ) {
+        return jsonRes(403, { error: "Invalid browser viewport or locale environment.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+      }
 
-    await cachePutJson(chStateKey, { used: true }, FORM_CHALLENGE_TTL_SEC);
-
-    const now = Date.now();
-    const expiresAt = now + FORM_SESSION_TTL_SEC * 1000;
-    const jti = randomHex(16);
-    const sessionToken = await signPayload(
-      {
-        typ: "form_session",
-        jti,
-        ua: uaHash,
-        iat: now,
-        exp: expiresAt,
-      },
-      secret
-    );
-
-    return jsonRes(200, {
-      success: true,
-      token: sessionToken,
-      expiresAt,
-      ttlSeconds: FORM_SESSION_TTL_SEC,
-      message: "Human verification successful. 30-minute session active.",
-    });
-  }
-
-  if (url.pathname === "/api/form-auth/terminate" && request.method === "POST") {
-    let rawToken = (request.headers.get("X-Submission-Token") || "").trim();
-    if (!rawToken) {
-      const txt = await request.text().catch(() => "");
-      if (txt) {
+      const challengeStr = String(body.challengeId || "");
+      // Non-edge challengeId falls back to Render if Render generated the challenge
+      if (challengeStr && !challengeStr.includes(".") && backendBase) {
         try {
-          const parsed = JSON.parse(txt);
-          rawToken = String(parsed?.token || parsed?.sessionToken || "").trim();
-        } catch {}
+          return await proxyToPrimary(request, env, url, clientIp, { bodyBuf: rawBuf });
+        } catch {
+          return jsonRes(502, { error: "Configured BACKEND_URL is temporarily unreachable.", status: 502 });
+        }
       }
-    }
-    let terminated = false;
-    if (rawToken) {
-      const payload = await verifySignedPayload(rawToken, secret);
-      if (payload?.jti) {
-        await cachePutJson(`revoked/${encodeURIComponent(payload.jti)}`, { terminated: true }, FORM_SESSION_TTL_SEC);
-        terminated = true;
+
+      const scope = String(body.scope || "general").trim();
+      const policy = await readEdgeFormPolicy(env, url, scope);
+      if (scope && scope !== "general") {
+        if (!policy.exists && scope.startsWith("events:") && backendBase) {
+          try {
+            return await proxyToPrimary(request, env, url, clientIp, { bodyBuf: rawBuf });
+          } catch {
+            return jsonRes(502, { error: "Configured BACKEND_URL is temporarily unreachable.", status: 502 });
+          }
+        }
+        if (!policy.exists) return jsonRes(404, { error: "Target form does not exist.", status: 404 }, { "X-Edge-Handled": "1" });
+        if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 }, { "X-Edge-Handled": "1" });
       }
+      if (policy.blockVpn) {
+        const vpn = await checkEdgeVpn(request, clientIp);
+        if (vpn.isVpn) {
+          return jsonRes(
+            403,
+            {
+              error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
+              code: "VPN_BLOCKED",
+              detail: vpn.reason,
+              status: 403,
+            },
+            { "X-Edge-Handled": "1" }
+          );
+        }
+      }
+      if (policy.oneSubmissionPerIp && (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
+        return jsonRes(
+          409,
+          {
+            error: "Only 1 submission per IP address is allowed for this form.",
+            code: "DUPLICATE_IP_SUBMISSION",
+            status: 409,
+          },
+          { "X-Edge-Handled": "1" }
+        );
+      }
+
+      const ch = await verifySignedPayload(challengeStr, secret);
+      if (!ch || ch.typ !== "form_challenge") {
+        return jsonRes(400, { error: "Verification challenge expired or invalid. Please retry.", code: "CHALLENGE_INVALID", status: 400 }, { "X-Edge-Handled": "1" });
+      }
+      if (Date.now() > Number(ch.exp || 0)) {
+        return jsonRes(400, { error: "Verification challenge expired. Please retry.", code: "CHALLENGE_EXPIRED", status: 400 }, { "X-Edge-Handled": "1" });
+      }
+      const chBoundUa = ch.ua || ch.ipUa;
+      if (chBoundUa && chBoundUa !== uaHash) {
+        return jsonRes(403, { error: "Challenge browser mismatch. Please refresh verification.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+      }
+
+      const chStateKey = `challenge/${ch.cid}`;
+      const chState = (await cacheGetJson(chStateKey)) || { used: false };
+      if (chState.used) {
+        return jsonRes(400, { error: "Verification challenge already consumed. Please retry.", code: "CHALLENGE_INVALID", status: 400 }, { "X-Edge-Handled": "1" });
+      }
+
+      const turnstileSecret = String(env.TURNSTILE_SECRET_KEY || "").trim();
+      const turnstileToken = String(body.turnstileToken || "").trim();
+      const powNonce = String(body.powNonce || "").trim();
+      if (turnstileToken) {
+        if (!turnstileSecret) {
+          return jsonRes(500, { error: "Authentication secret key is not configured on Cloudflare Pages.", status: 500 });
+        }
+        const verifyBody = new URLSearchParams({ secret: turnstileSecret, response: turnstileToken });
+        if (isPublicEdgeIp(clientIp)) {
+          verifyBody.set("remoteip", clientIp);
+        }
+
+        let tsData = null;
+        try {
+          const tsRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: verifyBody.toString(),
+          });
+          tsData = await tsRes.json();
+        } catch {
+          return jsonRes(502, { error: "Unable to reach authentication verification service.", code: "TURNSTILE_FAILED", status: 502 });
+        }
+
+        if (!tsData?.success) {
+          const errCodes = Array.isArray(tsData?.["error-codes"]) ? tsData["error-codes"].join(", ") : "invalid-input-response";
+          return jsonRes(
+            403,
+            {
+              error: `Authentication check failed (${errCodes}). Please try again.`,
+              code: "TURNSTILE_FAILED",
+              status: 403,
+            },
+            { "X-Edge-Handled": "1" }
+          );
+        }
+      } else if (powNonce && ch.powPrefix) {
+        const diff = Math.max(2, Number(ch.powDifficulty || 3));
+        const hex = await sha256Hex(`${ch.powPrefix}:${powNonce}`);
+        if (!hex.startsWith("0".repeat(diff))) {
+          return jsonRes(403, { error: "Device verification check failed. Please retry.", code: "POW_FAILED", status: 403 }, { "X-Edge-Handled": "1" });
+        }
+        if (Number(body.solveMs || 0) < 350) {
+          return jsonRes(403, { error: "Verification completed too rapidly. Please retry.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
+        }
+      } else {
+        return jsonRes(400, { error: "Please complete authentication verification.", code: "TURNSTILE_FAILED", status: 400 }, { "X-Edge-Handled": "1" });
+      }
+
+      await cachePutJson(chStateKey, { used: true }, FORM_CHALLENGE_TTL_SEC);
+
+      const now = Date.now();
+      const expiresAt = now + FORM_SESSION_TTL_SEC * 1000;
+      const jti = randomHex(16);
+      const sessionToken = await signPayload(
+        {
+          typ: "form_session",
+          jti,
+          ua: uaHash,
+          iat: now,
+          exp: expiresAt,
+        },
+        secret
+      );
+
+      return jsonRes(
+        200,
+        {
+          success: true,
+          token: sessionToken,
+          expiresAt,
+          ttlSeconds: FORM_SESSION_TTL_SEC,
+          message: "Human verification successful. 30-minute session active.",
+        },
+        { "X-Edge-Handled": "1" }
+      );
     }
-    return jsonRes(200, { success: true, terminated, message: "Session terminated." });
+
+    if (url.pathname === "/api/form-auth/terminate" && request.method === "POST") {
+      const rawBuf = await request.arrayBuffer();
+      let rawToken = (request.headers.get("X-Submission-Token") || "").trim();
+      if (!rawToken) {
+        const txt = new TextDecoder().decode(rawBuf);
+        if (txt) {
+          try {
+            const parsed = JSON.parse(txt);
+            rawToken = String(parsed?.token || parsed?.sessionToken || "").trim();
+          } catch {}
+        }
+      }
+      let terminated = false;
+      if (rawToken) {
+        const payload = await verifySignedPayload(rawToken, secret);
+        if (payload?.jti) {
+          await cachePutJson(`revoked/${encodeURIComponent(payload.jti)}`, { terminated: true }, FORM_SESSION_TTL_SEC);
+          terminated = true;
+        }
+      }
+      // Sync revocation asynchronously to Render so all POPs reject terminated tokens
+      if (backendBase && rawToken) {
+        const syncPromise = proxyToPrimary(request, env, url, clientIp, {
+          bodyBuf: rawBuf,
+          timeoutMs: 5000,
+        }).catch(() => null);
+        if (typeof context.waitUntil === "function") context.waitUntil(syncPromise);
+        else await syncPromise;
+      }
+      return jsonRes(200, { success: true, terminated, message: "Session terminated." }, { "X-Edge-Handled": "1" });
+    }
   }
 
-  // Protected Form Submission Handling on Cloudflare Pages Edge
+  // 4. Protected Form Submissions: Edge Pre-Validation -> Render Authoritative Storage (+ Apps Script fallback)
   if (request.method === "POST") {
     const evMatch = url.pathname.match(/^\/api\/events\/([^/]+)\/submit$/);
     const isRecruitment = url.pathname === "/api/recruitment/submit";
     if (evMatch || isRecruitment) {
       const uaErr = isSuspiciousUserAgent(userAgent);
-      if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 });
+      if (uaErr) return jsonRes(403, { error: uaErr, code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
 
-      const body = await request.json().catch(() => null);
+      const rawBuf = await request.arrayBuffer();
+      let body = null;
+      try {
+        body = JSON.parse(new TextDecoder().decode(rawBuf));
+      } catch {
+        body = null;
+      }
       if (!body || typeof body !== "object") {
-        return jsonRes(400, { error: "Malformed JSON submission payload.", status: 400 });
+        return jsonRes(400, { error: "Malformed JSON submission payload.", status: 400 }, { "X-Edge-Handled": "1" });
       }
       if (body.honeypot || body.website || body.fax) {
-        return jsonRes(403, { error: "Automated bot activity detected.", code: "BOT_DETECTED", status: 403 });
+        return jsonRes(403, { error: "Automated bot activity detected.", code: "BOT_DETECTED", status: 403 }, { "X-Edge-Handled": "1" });
       }
 
       const rawToken = (request.headers.get("X-Submission-Token") || body.sessionToken || "").trim();
-      const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
-      if (!sess.valid) {
-        return jsonRes(401, { error: sess.reason, code: "AUTH_REQUIRED", status: 401 });
+      if (!rawToken) {
+        return jsonRes(401, { error: "Authentication required before filling or submitting.", code: "AUTH_REQUIRED", status: 401 }, { "X-Edge-Handled": "1" });
+      }
+      if (!backendBase || rawToken.includes(".")) {
+        const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
+        if (!sess.valid) {
+          return jsonRes(401, { error: sess.reason, code: "AUTH_REQUIRED", status: 401 }, { "X-Edge-Handled": "1" });
+        }
       }
 
       const scope = isRecruitment ? "recruitment" : `events:${decodeURIComponent(evMatch[1])}`;
       const policy = await readEdgeFormPolicy(env, url, scope);
-      if (!policy.exists) return jsonRes(404, { error: "Form not found.", status: 404 });
-      if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 });
-
-      if (policy.blockVpn) {
-        const vpn = await checkEdgeVpn(request, clientIp);
-        if (vpn.isVpn) {
-          return jsonRes(403, {
-            error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
-            code: "VPN_BLOCKED",
-            detail: vpn.reason,
-            status: 403,
-          });
+      if (policy.exists) {
+        if (!policy.isOpen) {
+          return jsonRes(403, { error: "This form is currently closed.", status: 403 }, { "X-Edge-Handled": "1" });
         }
-      }
-
-      if (policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp))) {
-        return jsonRes(409, {
-          error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
-          code: "DUPLICATE_IP_SUBMISSION",
-          status: 409,
-        });
+        if (policy.blockVpn) {
+          const vpn = await checkEdgeVpn(request, clientIp);
+          if (vpn.isVpn) {
+            return jsonRes(
+              403,
+              {
+                error: "VPN, Proxy, or Tor connections are blocked for this form. Disable your VPN/proxy and try again.",
+                code: "VPN_BLOCKED",
+                detail: vpn.reason,
+                status: 403,
+              },
+              { "X-Edge-Handled": "1" }
+            );
+          }
+        }
+        if (policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp))) {
+          return jsonRes(
+            409,
+            {
+              error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
+              code: "DUPLICATE_IP_SUBMISSION",
+              status: 409,
+            },
+            { "X-Edge-Handled": "1" }
+          );
+        }
+      } else if (!backendBase) {
+        return jsonRes(404, { error: "Form not found.", status: 404 }, { "X-Edge-Handled": "1" });
       }
 
       const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
       if (!Object.keys(answers).length) {
-        return jsonRes(400, { error: "Form answers are required.", status: 400 });
+        return jsonRes(400, { error: "Form answers are required.", status: 400 }, { "X-Edge-Handled": "1" });
       }
-      const fieldErr = validateEdgeAnswers(answers, policy.formFields);
-      if (fieldErr) return jsonRes(400, { error: fieldErr, status: 400 });
+      if (policy.exists && policy.formFields.length) {
+        const fieldErr = validateEdgeAnswers(answers, policy.formFields);
+        if (fieldErr) return jsonRes(400, { error: fieldErr, status: 400 }, { "X-Edge-Handled": "1" });
+      }
 
+      // Forward verified submission to Render Primary for MongoDB Analytics + private Google Sheets + atomic IP lock
+      if (backendBase) {
+        let backendRes = null;
+        try {
+          backendRes = await proxyToPrimary(request, env, url, clientIp, { bodyBuf: rawBuf, timeoutMs: 25000 });
+        } catch {
+          backendRes = null;
+        }
+
+        if (backendRes && backendRes.status < 502) {
+          if ((backendRes.status === 201 || backendRes.status === 409) && policy.oneSubmissionPerIp) {
+            await markEdgeIpSubmitted(scope, clientIp);
+          }
+          return backendRes;
+        }
+      }
+
+      // Standalone or Render-outage fallback to direct Google Apps Script URL
       const destUrl = policy.destUrl || String(env.APPS_SCRIPT_FALLBACK_URL || "").trim();
       if (/^https:\/\/script\.google\.com\/macros\/s\//i.test(destUrl)) {
-        const cfLocation = [request.cf?.city, request.cf?.region, request.cf?.country].filter(Boolean).join(", ");
-        const headersList = policy.formFields.map((f) => f.label).filter(Boolean);
         try {
-          const hookRes = await fetch(destUrl, {
-            method: "POST",
-            redirect: "follow",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              submittedAt: new Date().toISOString(),
-              ip: clientIp,
-              country: String(request.cf?.country || "Unknown"),
-              location: cfLocation || body.timezone || "Unknown",
-              browser: body.browser || userAgent || "Unknown",
-              source: body.source || request.headers.get("Referer") || url.origin,
-              headers: headersList.length ? headersList : Object.keys(answers),
-              answers,
-            }),
-          });
+          const hookRes = await submitToAppsScript(destUrl, request, url, clientIp, userAgent, policy.formFields, answers, body);
           if (hookRes.ok) {
             if (policy.oneSubmissionPerIp) {
               await markEdgeIpSubmitted(scope, clientIp);
             }
-            return jsonRes(201, {
-              success: true,
-              storage: "apps_script",
-              message: "Submitted directly to Google Sheets.",
-            });
+            return jsonRes(
+              201,
+              {
+                success: true,
+                storage: "apps_script",
+                message: "Submitted directly to Google Sheets.",
+              },
+              { "X-Edge-Handled": "1" }
+            );
           }
-        } catch {
-          // Fall through to clean 503 JSON
-        }
+        } catch {}
       }
 
-      return jsonRes(503, {
-        error: "Submission backend URL is not configured on Cloudflare Pages. Set BACKEND_URL in Cloudflare Pages settings (or run the local Flask server on localhost:8080).",
-        status: 503,
+      return jsonRes(backendBase ? 502 : 503, {
+        error: backendBase
+          ? "Configured BACKEND_URL is temporarily unreachable."
+          : "Submission backend URL is not configured on Cloudflare Pages. Set BACKEND_URL in Cloudflare Pages settings (or run the local Flask server on localhost:8080).",
+        status: backendBase ? 502 : 503,
       });
     }
+  }
+
+  // 5. All Remaining CMS / Admin / Super Admin / Analytics / Publish Routes -> Render Primary
+  if (backendBase) {
+    try {
+      return await proxyToPrimary(request, env, url, clientIp);
+    } catch {
+      return jsonRes(502, {
+        error: "Configured BACKEND_URL is temporarily unreachable.",
+        status: 502,
+      });
+    }
+  }
+
+  if (url.pathname === "/api/health" && request.method === "GET") {
+    return jsonRes(200, { status: "ok", edge: true });
   }
 
   return jsonRes(503, {
