@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $RepoRoot
@@ -58,18 +59,30 @@ try {
         }
 
         # Preserve each environment's live published CMS JSON files so Worker deploys never clobber live data
+        $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
         foreach ($File in $DataFiles) {
             $LiveUrl = "$($Cfg.Url)/data/$File"
             $DestFile = Join-Path $DistDataDir $File
-            try {
-                $Resp = Invoke-WebRequest -UseBasicParsing -Uri $LiveUrl -TimeoutSec 12
-                if ($Resp.StatusCode -eq 200 -and $Resp.Content) {
-                    $null = $Resp.Content | ConvertFrom-Json
-                    $Resp.Content | Set-Content -Path $DestFile -Encoding UTF8 -NoNewline
-                } elseif ($Key -eq "prod" -and $File -eq "events.json") {
-                    throw "Live events.json returned HTTP $($Resp.StatusCode)."
+            $Fetched = $false
+            for ($Attempt = 1; $Attempt -le 2; $Attempt++) {
+                try {
+                    $Resp = Invoke-WebRequest -UseBasicParsing -Uri $LiveUrl -TimeoutSec 15
+                    if ($Resp.StatusCode -eq 200 -and $Resp.RawContentStream) {
+                        $Resp.RawContentStream.Position = 0
+                        $Reader = New-Object System.IO.StreamReader($Resp.RawContentStream, [System.Text.Encoding]::UTF8)
+                        $Text = $Reader.ReadToEnd().TrimStart([char]0xFEFF)
+                        if ($Text) {
+                            $null = $Text | ConvertFrom-Json
+                            [System.IO.File]::WriteAllText($DestFile, $Text, $Utf8NoBom)
+                            $Fetched = $true
+                            break
+                        }
+                    }
+                } catch {
+                    if ($Attempt -lt 2) { Start-Sleep -Milliseconds 400 }
                 }
-            } catch {
+            }
+            if (-not $Fetched) {
                 if ($Key -eq "prod" -and $File -eq "events.json") {
                     throw "Failed to fetch live $File from $($Cfg.Url); aborting prod deploy to protect live events."
                 }
