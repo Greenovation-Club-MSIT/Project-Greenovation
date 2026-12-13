@@ -504,7 +504,7 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
                 Authentication Required
               </h3>
               <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
-                Complete authentication before accessing the form. Issues a 30-minute session token that automatically terminates when you leave the site.
+                Complete authentication before accessing the form. Session automatically terminates when you close the site or navigate back.
               </p>
               <p className="font-mono text-[11px] text-valo-green/85 mt-2">
                 Note: Authentication usually takes 10&ndash;15 seconds. Please wait patiently while verification completes.
@@ -559,7 +559,7 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
               {status === 'verifying' && (
                 <div className="absolute inset-0 z-20 bg-[#08100d]/95 flex items-center justify-center gap-2 font-mono text-xs uppercase tracking-wider text-valo-green">
                   <Loader2 size={16} className="animate-spin" />
-                  <span>Issuing 30-minute session token...</span>
+                  <span>Finalizing verification...</span>
                 </div>
               )}
 

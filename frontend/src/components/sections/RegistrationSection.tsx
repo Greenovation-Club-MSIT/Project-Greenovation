@@ -4,7 +4,6 @@ import { ExternalLink, ShieldCheck, UserPlus } from 'lucide-react';
 import { FormField } from '../../types';
 import { useSiteConfig } from '../../utils/siteConfig';
 import {
-  formatRemainingDuration,
   getStoredFormSession,
   shouldAutoScrollOnDirectRegistrationRoute,
   useFormSession,
@@ -26,7 +25,7 @@ const FALLBACK_OPEN_FIELDS: FormField[] = [
 export const RegistrationSection: React.FC = () => {
   const { pathname } = useLocation();
   const { recruitment } = useSiteConfig();
-  const { session, remainingSeconds } = useFormSession();
+  const { session } = useFormSession();
   const [extAuthOpen, setExtAuthOpen] = useState(false);
 
   const isOpen = Boolean(recruitment.isOpen);
@@ -105,7 +104,7 @@ export const RegistrationSection: React.FC = () => {
                 <div className="flex flex-col items-center gap-3">
                   <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-valo-green">
                     <ShieldCheck size={14} />
-                    <span>Verified Session Active ({formatRemainingDuration(remainingSeconds)})</span>
+                    <span>Verified Session Active</span>
                   </div>
                   <a
                     href={recruitment.applyLink}

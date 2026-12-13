@@ -5,7 +5,6 @@ import { ArrowLeft, Check, CheckCircle, Lock, RefreshCw, Send, ShieldAlert, Shie
 import { FormField } from '../../types';
 import {
   clearLocalFormSession,
-  formatRemainingDuration,
   getStoredFormSession,
   smartApiFetch,
   terminateFormSession,
@@ -31,6 +30,7 @@ interface DynamicFormProps {
   showHeader?: boolean;
   backTo?: string;
   backLabel?: string;
+  autoOpenAuth?: boolean;
 }
 
 const getMaxSelections = (field: FormField): number | null => {
@@ -60,6 +60,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   showHeader = true,
   backTo = '/events',
   backLabel = 'Back to Event',
+  autoOpenAuth = false,
 }) => {
   const [formState, setFormState] = useState<'idle' | 'submitting' | 'success'>('idle');
   const [submitError, setSubmitError] = useState('');
@@ -70,7 +71,9 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   const [serverOnePerIp, setServerOnePerIp] = useState(false);
   const [vpnBlockedReason, setVpnBlockedReason] = useState('');
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [statusChecked, setStatusChecked] = useState(false);
   const thankYouRef = useRef<HTMLDivElement | null>(null);
+  const autoTriggeredRef = useRef(false);
 
   useEffect(() => {
     if (formState === 'success' && thankYouRef.current) {
@@ -80,7 +83,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     }
   }, [formState]);
 
-  const { session, remainingSeconds } = useFormSession();
+  const { session } = useFormSession();
 
   const checkFormSecurityStatus = useCallback(async () => {
     if (disabled || !pollScope) return;
@@ -113,8 +116,22 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       // Backend status optional while rendering; enforced strictly on auth & submit
     } finally {
       setCheckingStatus(false);
+      setStatusChecked(true);
     }
   }, [disabled, pollScope]);
+
+  useEffect(() => {
+    return () => {
+      if (!disabled && getStoredFormSession()) {
+        void terminateFormSession('leave');
+      }
+    };
+  }, [disabled]);
+
+  useEffect(() => {
+    autoTriggeredRef.current = false;
+    setStatusChecked(false);
+  }, [pollScope]);
 
   useEffect(() => {
     void checkFormSecurityStatus();
@@ -122,6 +139,23 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       preloadAuthScript();
     }
   }, [checkFormSecurityStatus, disabled]);
+
+  useEffect(() => {
+    if (
+      !autoOpenAuth ||
+      disabled ||
+      formState !== 'idle' ||
+      !statusChecked ||
+      session ||
+      alreadySubmitted ||
+      vpnBlockedReason ||
+      autoTriggeredRef.current
+    ) {
+      return;
+    }
+    autoTriggeredRef.current = true;
+    setAuthModalOpen(true);
+  }, [autoOpenAuth, disabled, formState, statusChecked, session, alreadySubmitted, vpnBlockedReason]);
 
   const updateAnswer = (key: string, val: string | string[]) => {
     setAnswers((prev) => ({ ...prev, [key]: val }));
@@ -547,6 +581,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
               to={backTo}
+              onClick={() => void terminateFormSession('leave')}
               className="inline-flex items-center gap-2 px-6 py-3.5 border border-valo-green/50 bg-[#08100d] text-valo-green hover:bg-valo-green/10 font-display font-bold uppercase tracking-widest text-xs clip-path-valo transition-all"
             >
               <ArrowLeft size={15} />
@@ -627,15 +662,12 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
               Authenticate Before Filling Form
             </h4>
             <p className="text-sm text-gray-400 max-w-md mx-auto mb-6">
-              Complete authentication first to access and submit registrations. You will receive a 30-minute session token that auto-terminates when you leave the site.
+              Complete authentication first to access and submit registrations. Your verification automatically terminates when you close the site or go back.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-2 mb-6 font-mono text-[10px] uppercase tracking-wider">
               <span className="px-2.5 py-1 border border-valo-green/30 bg-valo-green/10 text-valo-green">
                 Authentication
-              </span>
-              <span className="px-2.5 py-1 border border-white/15 text-white/70">
-                30-Min Session Token
               </span>
               {oneSubmissionPerIp && (
                 <span className="px-2.5 py-1 border border-white/15 text-white/70">1 / IP</span>
@@ -785,7 +817,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
           })}
         </div>
 
-        {/* Security & 30-Min Ephemeral Session Telemetry */}
+        {/* Security Telemetry */}
         {!disabled && (
           <div className="mb-6 px-3.5 py-2.5 border border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
             <div className="flex flex-wrap items-center gap-2">
@@ -800,21 +832,10 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
                 <span className="px-2 py-0.5 border border-white/15 text-white/70">VPN Blocked</span>
               )}
             </div>
-            {session ? (
-              <div className="flex items-center gap-2 text-valo-green">
-                <span className="w-1.5 h-1.5 rounded-full bg-valo-green animate-pulse" />
-                <span>Session {formatRemainingDuration(remainingSeconds)}</span>
-                <button
-                  type="button"
-                  onClick={() => void terminateFormSession('manual')}
-                  className="text-white/50 hover:text-valo-red underline cursor-pointer"
-                >
-                  End
-                </button>
-              </div>
-            ) : (
-              <span className="text-white/45">30-Min Session Token Required</span>
-            )}
+            <div className="flex items-center gap-2 text-valo-green">
+              <span className="w-1.5 h-1.5 rounded-full bg-valo-green animate-pulse" />
+              <span>Verified</span>
+            </div>
           </div>
         )}
 
