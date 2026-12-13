@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, MapPin } from 'lucide-react';
 import { Event } from '../types';
 import { fetchCollectionData, getTrustedNowMs } from '../utils/api';
-import { shouldAutoScrollOnDirectRegistrationRoute } from '../utils/submissionAuth';
+import { shouldAutoScrollOnDirectRegistrationRoute, terminateFormSession } from '../utils/submissionAuth';
 import { CloudImage } from '../components/ui/CloudImage';
 import { DynamicForm } from '../components/ui/DynamicForm';
 import { FormResultsViewer } from '../components/ui/FormResultsViewer';
@@ -50,6 +50,7 @@ export const EventRegisterPage: React.FC = () => {
       <div className="container mx-auto px-6 max-w-4xl">
         <Link
           to="/events"
+          onClick={() => void terminateFormSession('leave')}
           className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-valo-green hover:underline mb-8"
         >
           <ArrowLeft size={14} />
@@ -141,6 +142,7 @@ export const EventRegisterPage: React.FC = () => {
                 submitLabel={event.formConfig?.submitButtonLabel?.trim() || 'Complete Registration'}
                 successTitle="Registration Confirmed"
                 successMessage={`Your registration for ${event.title} has been submitted.`}
+                autoOpenAuth={true}
               />
             </div>
           </div>
