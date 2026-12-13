@@ -78,5 +78,28 @@
     "location": "J.C Bose Auditorium, MSIT Campus",
     "image": "/images/events/Orientation.jpeg",
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
+  },
+  {
+    "title": "HANDICRAFTS USING WASTE COMPETITION 2.0",
+    "location": "Meghnad Saha Institute of Technology",
+    "image": "/images/events/935509955_18002977743046095_6299377335328223447__1797175077617_1d34ee11.webp",
+    "description": "The Handicrafts Using Waste Competition, organized by the Greenovation Club, MSIT in association with the Institution's Innovation Council (IIC), invites creators and eco-warriors to transform everyday waste into innovative, functional, and artistic creations. Designed to promote sustainable thinking and hands-on creativity, the event encourages participants to reimagine discarded materials into meaningful art and utility pieces while driving environmental awareness across the campus.",
+    "longDescription": "",
+    "registerButtonLabel": "",
+    "redirectUrl": "",
+    "startTime": 1797247800,
+    "endTime": 1797588000,
+    "hasForm": false,
+    "formConfig": {
+      "heading": "REGISTRATION FORM",
+      "notice": "",
+      "registerButtonLabel": "",
+      "submitButtonLabel": "",
+      "oneSubmissionPerIp": false,
+      "blockVpn": false,
+      "showResultsAfterEnd": false,
+      "formFields": []
+    },
+    "id": "e_1797175247283"
   }
 ]
