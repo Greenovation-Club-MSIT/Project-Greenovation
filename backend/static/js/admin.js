@@ -852,13 +852,37 @@
     }
 
     // 1. Events View
-    function renderEventsView() {
+    function getEventsCardsHtml() {
       const items = (collectionData.events || []).filter(item => {
         const cat = computeEventStatus(item);
         const matchesFilter = activeFilter === "all" || cat === activeFilter;
-        const matchesSearch = !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.location||'').toLowerCase().includes(searchQuery.toLowerCase());
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch = !q || (item.title||'').toLowerCase().includes(q) || (item.location||'').toLowerCase().includes(q);
         return matchesFilter && matchesSearch;
       });
+      if (!items.length) {
+        return `<div class="item-card" style="grid-column:1 / -1; text-align:center; color:var(--text-muted); padding:2rem;">No events match the current filter.</div>`;
+      }
+      return items.map(ev => `
+        <div class="item-card">
+          <img src="${sanitizeUrl(ev.image, '/images/events/eco_summit.jpg')}" class="card-thumb" onerror="this.src='/images/events/eco_summit.jpg'" />
+          <div class="card-tag">// ${escapeHtml(computeEventStatus(ev))} • ${escapeHtml(formatEventTiming(ev))}</div>
+          <h3 class="card-title">${escapeHtml(ev.title)}</h3>
+          <p class="card-meta">Venue: ${escapeHtml(ev.location || 'MSIT Campus')}</p>
+          <p class="card-meta">${escapeHtml(ev.description)}</p>
+          <div class="card-footer" style="flex-wrap:wrap; gap:0.5rem;">
+            <span class="card-id">ID: ${escapeHtml(ev.id)}</span>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <button class="btn-sm btn-edit btn-readonly-copy" onclick="openEventDetailView('${escapeHtml(ev.id)}')">Details</button>
+              <button class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit</button>
+              <button class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderEventsView() {
       document.getElementById("app-content").innerHTML = `
         <div class="section-hud-header">
           <div><div class="section-hud-num">01 // FIELD OPERATIONS</div><h2 class="section-hud-title">Events & Missions</h2></div>
@@ -867,7 +891,7 @@
         <div class="toolbar">
           <div class="search-box">
             <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input type="text" class="search-input" placeholder="Search events by title or venue..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderEventsView();" />
+            <input type="text" class="search-input" placeholder="Search events by title or venue..." value="${escapeHtml(searchQuery)}" oninput="updateCollectionSearch('events', this.value)" />
           </div>
           <div class="filter-pills">
             <button class="pill ${activeFilter==='all'?'active':''}" onclick="activeFilter='all'; renderEventsView();">All (${collectionData.events?.length||0})</button>
@@ -876,31 +900,57 @@
             <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderEventsView();">Past</button>
           </div>
         </div>
-        <div class="grid-container">
-          ${items.map(ev => `
-            <div class="item-card">
-              <img src="${sanitizeUrl(ev.image, '/images/events/eco_summit.jpg')}" class="card-thumb" onerror="this.src='/images/events/eco_summit.jpg'" />
-              <div class="card-tag">// ${escapeHtml(computeEventStatus(ev))} • ${escapeHtml(formatEventTiming(ev))}</div>
-              <h3 class="card-title">${escapeHtml(ev.title)}</h3>
-              <p class="card-meta">Venue: ${escapeHtml(ev.location || 'MSIT Campus')}</p>
-              <p class="card-meta">${escapeHtml(ev.description)}</p>
-              <div class="card-footer" style="flex-wrap:wrap; gap:0.5rem;">
-                <span class="card-id">ID: ${escapeHtml(ev.id)}</span>
-                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                  <button class="btn-sm btn-edit btn-readonly-copy" onclick="openEventDetailView('${escapeHtml(ev.id)}')">Details</button>
-                  <button class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit</button>
-                  <button class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
-                </div>
-              </div>
-            </div>
-          `).join('')}
+        <div id="collection-grid" class="grid-container">
+          ${getEventsCardsHtml()}
         </div>`;
     }
 
     // 2. Members View
+    const isCurrentMember = (m) => Boolean(m && ["core", "executive", "advisor"].includes(m.category));
+
+    function getMembersCardsHtml() {
+      const allMembers = collectionData.members || [];
+      const q = searchQuery.trim().toLowerCase();
+      const items = allMembers.filter(item => {
+        const matchesFilter =
+          activeFilter === "all" ||
+          (activeFilter === "current" ? isCurrentMember(item) : item.category === activeFilter);
+        const matchesSearch = !q || (item.name||'').toLowerCase().includes(q) || (item.role || '').toLowerCase().includes(q);
+        return matchesFilter && matchesSearch;
+      });
+      if (!items.length) {
+        return `<div class="item-card" style="grid-column:1 / -1; text-align:center; color:var(--text-muted); padding:2rem;">No personnel match the current filter.</div>`;
+      }
+      return items.map(m => {
+        const memberTag = m.category === 'past' ? 'PAST' : (m.category === 'faculty' ? 'FACULTY' : 'CURRENT');
+        return `
+        <div class="item-card">
+          <div style="display:flex; gap:1rem; align-items:center;">
+            <img src="${sanitizeUrl(m.image, '/images/members/man_buffer.jpg')}" class="card-avatar" onerror="this.src='/images/members/man_buffer.jpg'" />
+            <div style="min-width:0;">
+              <div class="card-tag">// ${memberTag} &bull; ${escapeHtml(m.category)}${m.legacy ? ' • FOUNDER' : ''}</div>
+              <h3 class="card-title" style="margin-bottom:0.2rem;">${escapeHtml(m.name)}</h3>
+              <p style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(m.role)}</p>
+            </div>
+          </div>
+          <div class="card-id" style="margin-top:0.85rem;">Tenure // ${escapeHtml(m.category === 'faculty' ? 'Faculty' : (m.tenure && typeof m.tenure === 'object' ? `${m.tenure.startDate || '?'} → ${m.tenure.endDate || '?'}` : (m.tenure || 'Current')))}</div>
+          <div class="card-footer" style="margin-top:0.85rem;">
+            <div style="font-family:var(--font-mono); font-size:0.7rem; display:flex; gap:0.65rem;">
+              ${m.socials?.linkedin ? `<a href="${sanitizeUrl(m.socials.linkedin)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">LINKEDIN ↗</a>` : ''}
+              ${m.socials?.github ? `<a href="${sanitizeUrl(m.socials.github)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">GITHUB ↗</a>` : ''}
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="btn-sm btn-edit" onclick="openEditModal('members', '${escapeHtml(m.id)}')">Edit</button>
+              <button class="btn-sm btn-delete" onclick="deleteItem('members', '${escapeHtml(m.id)}')">Delete</button>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
     function renderMembersView() {
       const allMembers = collectionData.members || [];
-      const isCurrentMember = (m) => Boolean(m && ["core", "executive", "advisor"].includes(m.category));
       const counts = {
         all: allMembers.length,
         current: allMembers.filter(isCurrentMember).length,
@@ -910,13 +960,6 @@
         faculty: allMembers.filter(m => m.category === "faculty").length,
         past: allMembers.filter(m => m.category === "past").length,
       };
-      const items = allMembers.filter(item => {
-        const matchesFilter =
-          activeFilter === "all" ||
-          (activeFilter === "current" ? isCurrentMember(item) : item.category === activeFilter);
-        const matchesSearch = !searchQuery || (item.name||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.role || '').toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesFilter && matchesSearch;
-      });
       document.getElementById("app-content").innerHTML = `
         <div class="section-hud-header">
           <div><div class="section-hud-num">02 // COMMAND STRUCTURE</div><h2 class="section-hud-title">Team & Personnel Roster</h2></div>
@@ -925,7 +968,7 @@
         <div class="toolbar">
           <div class="search-box">
             <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input type="text" class="search-input" placeholder="Search roster by member name or role..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMembersView();" />
+            <input type="text" class="search-input" placeholder="Search roster by member name or role..." value="${escapeHtml(searchQuery)}" oninput="updateCollectionSearch('members', this.value)" />
           </div>
           <div class="filter-pills">
             <button class="pill ${activeFilter==='all'?'active':''}" onclick="activeFilter='all'; renderMembersView();">All (${counts.all})</button>
@@ -937,41 +980,38 @@
             <button class="pill ${activeFilter==='past'?'active':''}" onclick="activeFilter='past'; renderMembersView();">Past (${counts.past})</button>
           </div>
         </div>
-        <div class="grid-container">
-          ${items.map(m => {
-            const memberTag = m.category === 'past' ? 'PAST' : (m.category === 'faculty' ? 'FACULTY' : 'CURRENT');
-            return `
-            <div class="item-card">
-              <div style="display:flex; gap:1rem; align-items:center;">
-                <img src="${sanitizeUrl(m.image, '/images/members/man_buffer.jpg')}" class="card-avatar" onerror="this.src='/images/members/man_buffer.jpg'" />
-                <div style="min-width:0;">
-                  <div class="card-tag">// ${memberTag} &bull; ${escapeHtml(m.category)}${m.legacy ? ' • FOUNDER' : ''}</div>
-                  <h3 class="card-title" style="margin-bottom:0.2rem;">${escapeHtml(m.name)}</h3>
-                  <p style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(m.role)}</p>
-                </div>
-              </div>
-              <div class="card-id" style="margin-top:0.85rem;">Tenure // ${escapeHtml(m.category === 'faculty' ? 'Faculty' : (m.tenure && typeof m.tenure === 'object' ? `${m.tenure.startDate || '?'} → ${m.tenure.endDate || '?'}` : (m.tenure || 'Current')))}</div>
-              <div class="card-footer" style="margin-top:0.85rem;">
-                <div style="font-family:var(--font-mono); font-size:0.7rem; display:flex; gap:0.65rem;">
-                  ${m.socials?.linkedin ? `<a href="${sanitizeUrl(m.socials.linkedin)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">LINKEDIN ↗</a>` : ''}
-                  ${m.socials?.github ? `<a href="${sanitizeUrl(m.socials.github)}" target="_blank" rel="noopener noreferrer" style="color:var(--valo-green); text-decoration:none;">GITHUB ↗</a>` : ''}
-                </div>
-                <div style="display:flex; gap:0.4rem;">
-                  <button class="btn-sm btn-edit" onclick="openEditModal('members', '${escapeHtml(m.id)}')">Edit</button>
-                  <button class="btn-sm btn-delete" onclick="deleteItem('members', '${escapeHtml(m.id)}')">Delete</button>
-                </div>
-              </div>
-            </div>
-          `;
-          }).join('')}
+        <div id="collection-grid" class="grid-container">
+          ${getMembersCardsHtml()}
         </div>`;
     }
 
     // 3. Achievements View
-    function renderAchievementsView() {
+    function getAchievementsCardsHtml() {
+      const q = searchQuery.trim().toLowerCase();
       const items = (collectionData.achievements || []).filter(item =>
-        !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.year || '').includes(searchQuery)
+        !q || (item.title||'').toLowerCase().includes(q) || (item.year || '').toLowerCase().includes(q)
       );
+      if (!items.length) {
+        return `<div class="item-card" style="grid-column:1 / -1; text-align:center; color:var(--text-muted); padding:2rem;">No milestones match your search.</div>`;
+      }
+      return items.map(a => `
+        <div class="item-card">
+          ${a.image ? `<img src="${sanitizeUrl(a.image)}" class="card-thumb" onerror="this.style.display='none'" />` : ''}
+          <div class="card-tag">// ${escapeHtml(a.year)} • ${escapeHtml(a.icon || 'Award')}</div>
+          <h3 class="card-title">${escapeHtml(a.title)}</h3>
+          <p class="card-meta">${escapeHtml(a.description)}</p>
+          <div class="card-footer">
+            <span class="card-id">${escapeHtml(a.type || 'Single')} Milestone</span>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="btn-sm btn-edit" onclick="openEditModal('achievements', '${escapeHtml(a.id)}')">Edit</button>
+              <button class="btn-sm btn-delete" onclick="deleteItem('achievements', '${escapeHtml(a.id)}')">Delete</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderAchievementsView() {
       document.getElementById("app-content").innerHTML = `
         <div class="section-hud-header">
           <div><div class="section-hud-num">03 // SECTOR RECORDS</div><h2 class="section-hud-title">Achievements & Milestones</h2></div>
@@ -980,25 +1020,11 @@
         <div class="toolbar">
           <div class="search-box">
             <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input type="text" class="search-input" placeholder="Search milestones by title or year..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderAchievementsView();" />
+            <input type="text" class="search-input" placeholder="Search milestones by title or year..." value="${escapeHtml(searchQuery)}" oninput="updateCollectionSearch('achievements', this.value)" />
           </div>
         </div>
-        <div class="grid-container">
-          ${items.map(a => `
-            <div class="item-card">
-              ${a.image ? `<img src="${sanitizeUrl(a.image)}" class="card-thumb" onerror="this.style.display='none'" />` : ''}
-              <div class="card-tag">// ${escapeHtml(a.year)} • ${escapeHtml(a.icon || 'Award')}</div>
-              <h3 class="card-title">${escapeHtml(a.title)}</h3>
-              <p class="card-meta">${escapeHtml(a.description)}</p>
-              <div class="card-footer">
-                <span class="card-id">${escapeHtml(a.type || 'Single')} Milestone</span>
-                <div style="display:flex; gap:0.4rem;">
-                  <button class="btn-sm btn-edit" onclick="openEditModal('achievements', '${escapeHtml(a.id)}')">Edit</button>
-                  <button class="btn-sm btn-delete" onclick="deleteItem('achievements', '${escapeHtml(a.id)}')">Delete</button>
-                </div>
-              </div>
-            </div>
-          `).join('')}
+        <div id="collection-grid" class="grid-container">
+          ${getAchievementsCardsHtml()}
         </div>`;
     }
 
@@ -1014,10 +1040,32 @@
     }
 
     // 4. Magazines View
-    function renderMagazinesView() {
+    function getMagazinesCardsHtml() {
+      const q = searchQuery.trim().toLowerCase();
       const items = (collectionData.magazines || []).filter(item =>
-        !searchQuery || (item.title||'').toLowerCase().includes(searchQuery.toLowerCase()) || (item.edition || '').toLowerCase().includes(searchQuery.toLowerCase())
+        !q || (item.title||'').toLowerCase().includes(q) || (item.edition || '').toLowerCase().includes(q)
       );
+      if (!items.length) {
+        return `<div class="item-card" style="grid-column:1 / -1; text-align:center; color:var(--text-muted); padding:2rem;">No publications match your search.</div>`;
+      }
+      return items.map(m => `
+        <div class="item-card">
+          <img src="${sanitizeUrl(m.coverImage, '/images/gallery/gallery-11.jpeg')}" class="card-thumb" onerror="this.src='/images/gallery/gallery-11.jpeg'" />
+          <div class="card-tag">// ${escapeHtml(formatAcademicYear(m.year))} • ${escapeHtml(m.edition)}</div>
+          <h3 class="card-title">${escapeHtml(m.title)}</h3>
+          <p class="card-meta">${escapeHtml(m.description || 'Official club report volume.')}</p>
+          <div class="card-footer">
+            <a href="${sanitizeUrl(m.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono); color:var(--valo-green); font-size:0.72rem; text-decoration:none;">PDF EDITION ↗</a>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="btn-sm btn-edit" onclick="openEditModal('magazines', '${escapeHtml(m.id)}')">Edit</button>
+              <button class="btn-sm btn-delete" onclick="deleteItem('magazines', '${escapeHtml(m.id)}')">Delete</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMagazinesView() {
       document.getElementById("app-content").innerHTML = `
         <div class="section-hud-header">
           <div><div class="section-hud-num">04 // PUBLICATIONS ARCHIVE</div><h2 class="section-hud-title">Magazines & Reports</h2></div>
@@ -1026,26 +1074,28 @@
         <div class="toolbar">
           <div class="search-box">
             <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input type="text" class="search-input" placeholder="Search publications by title or edition..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderMagazinesView();" />
+            <input type="text" class="search-input" placeholder="Search publications by title or edition..." value="${escapeHtml(searchQuery)}" oninput="updateCollectionSearch('magazines', this.value)" />
           </div>
         </div>
-        <div class="grid-container">
-          ${items.map(m => `
-            <div class="item-card">
-              <img src="${sanitizeUrl(m.coverImage, '/images/gallery/gallery-11.jpeg')}" class="card-thumb" onerror="this.src='/images/gallery/gallery-11.jpeg'" />
-              <div class="card-tag">// ${escapeHtml(formatAcademicYear(m.year))} • ${escapeHtml(m.edition)}</div>
-              <h3 class="card-title">${escapeHtml(m.title)}</h3>
-              <p class="card-meta">${escapeHtml(m.description || 'Official club report volume.')}</p>
-              <div class="card-footer">
-                <a href="${sanitizeUrl(m.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono); color:var(--valo-green); font-size:0.72rem; text-decoration:none;">PDF EDITION ↗</a>
-                <div style="display:flex; gap:0.4rem;">
-                  <button class="btn-sm btn-edit" onclick="openEditModal('magazines', '${escapeHtml(m.id)}')">Edit</button>
-                  <button class="btn-sm btn-delete" onclick="deleteItem('magazines', '${escapeHtml(m.id)}')">Delete</button>
-                </div>
-              </div>
-            </div>
-          `).join('')}
+        <div id="collection-grid" class="grid-container">
+          ${getMagazinesCardsHtml()}
         </div>`;
+    }
+
+    const collectionCardRenderers = {
+      events: getEventsCardsHtml,
+      members: getMembersCardsHtml,
+      achievements: getAchievementsCardsHtml,
+      magazines: getMagazinesCardsHtml,
+    };
+
+    function updateCollectionSearch(tabName, nextQuery) {
+      searchQuery = String(nextQuery ?? "");
+      const grid = document.getElementById("collection-grid");
+      const renderer = collectionCardRenderers[tabName];
+      if (!grid || !renderer) return;
+      grid.innerHTML = renderer();
+      syncBusyUi();
     }
 
     // 5. Gallery View

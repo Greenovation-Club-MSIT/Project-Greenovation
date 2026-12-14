@@ -1,24 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Award, BarChart3, Globe, Loader2, ShieldAlert, Trophy } from 'lucide-react';
+import { Award, Loader2, ShieldAlert, Trophy } from 'lucide-react';
 import { smartApiFetch } from '../../utils/submissionAuth';
 import { CloudImage } from './CloudImage';
-
-const CHART_PALETTE = [
-  '#16ff8d',
-  '#38bdf8',
-  '#facc15',
-  '#f472b6',
-  '#a78bfa',
-  '#fb923c',
-  '#34d399',
-  '#f87171',
-];
 
 interface RankingItem {
   rank: number;
   option: string;
-  count: number;
-  percentage: number;
   image?: string;
 }
 
@@ -29,7 +16,6 @@ interface PublicQuestionResult {
   isChoice: boolean;
   isPoll: boolean;
   image?: string;
-  totalVotes: number;
   rankings: RankingItem[];
 }
 
@@ -37,27 +23,8 @@ interface PublicResultsPayload {
   scope: string;
   heading: string;
   notice?: string;
-  totalResponses: number;
   ended: boolean;
   questions: PublicQuestionResult[];
-  countryBreakdown?: { country: string; count: number }[];
-}
-
-function buildConicCss(rankings: RankingItem[]): string {
-  const total = rankings.reduce((acc, r) => acc + (r.count || 0), 0);
-  if (total <= 0) {
-    return 'conic-gradient(rgba(255,255,255,0.08) 0deg 360deg)';
-  }
-  let deg = 0;
-  const stops = rankings.map((r, idx) => {
-    const span = ((r.count || 0) / total) * 360;
-    const start = deg.toFixed(2);
-    deg += span;
-    const end = deg.toFixed(2);
-    const col = CHART_PALETTE[idx % CHART_PALETTE.length];
-    return `${col} ${start}deg ${end}deg`;
-  });
-  return `conic-gradient(${stops.join(', ')})`;
 }
 
 interface FormResultsViewerProps {
@@ -100,7 +67,7 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
     return (
       <div className="p-10 text-center font-mono text-xs uppercase tracking-widest text-valo-green flex items-center justify-center gap-2">
         <Loader2 size={16} className="animate-spin" />
-        <span>Loading official results...</span>
+        <span>Loading official rankings...</span>
       </div>
     );
   }
@@ -116,57 +83,30 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
 
   return (
     <div className="space-y-8 text-left">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/10">
-        <div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-valo-green mb-1">
-            <Trophy size={13} />
-            <span>// OFFICIAL POST-EVENT RESULTS</span>
-          </span>
-          <h3 className="text-2xl md:text-3xl font-display font-bold uppercase tracking-tight text-white">
-            {data.heading || fallbackTitle || 'Published Results'}
-          </h3>
-        </div>
-        <div className="px-4 py-2 border border-valo-green/40 bg-valo-green/10 font-mono text-xs uppercase tracking-wider text-valo-green">
-          {data.totalResponses} Total {data.totalResponses === 1 ? 'Response' : 'Responses'}
-        </div>
+      <div className="pb-5 border-b border-white/10">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-valo-green mb-1">
+          <Trophy size={13} />
+          <span>// OFFICIAL FINAL RANKINGS</span>
+        </span>
+        <h3 className="text-2xl md:text-3xl font-display font-bold uppercase tracking-tight text-white">
+          {data.heading || fallbackTitle || 'Published Standings'}
+        </h3>
       </div>
-
-      {data.countryBreakdown && data.countryBreakdown.length > 0 && (
-        <div className="p-4 border border-white/10 bg-[#08100d]">
-          <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-white/60 mb-3">
-            <Globe size={13} className="text-valo-green" />
-            <span>Participation by Country</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {data.countryBreakdown.map((c, idx) => (
-              <span
-                key={c.country}
-                className="px-3 py-1 bg-[#0b1411] border border-white/15 font-mono text-xs text-white"
-              >
-                <strong style={{ color: CHART_PALETTE[idx % CHART_PALETTE.length] }}>{c.country}</strong>: {c.count}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
 
       {data.questions.length === 0 ? (
         <div className="p-8 border border-white/10 bg-[#08100d] text-center font-mono text-xs text-gray-400">
-          This form recorded {data.totalResponses} total submission(s). No public poll questions were included.
+          No poll rankings are available for this event.
         </div>
       ) : (
         <div className="space-y-6">
           {data.questions.map((q) => (
             <div key={q.id} className="p-6 border border-valo-green/25 bg-[#08100d]">
-              <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-valo-green mb-1">
-                    <BarChart3 size={12} />
-                    <span>{q.isPoll ? 'Poll Standings' : q.type}</span>
-                  </span>
-                  <h4 className="text-lg md:text-xl font-display font-bold text-white">{q.label}</h4>
-                </div>
-                <span className="font-mono text-xs text-white/60">{q.totalVotes} total vote(s)</span>
+              <div className="mb-5">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-valo-green mb-1">
+                  <Trophy size={12} />
+                  <span>{q.isPoll ? 'Final Poll Standings' : 'Final Standings'}</span>
+                </span>
+                <h4 className="text-lg md:text-xl font-display font-bold text-white">{q.label}</h4>
               </div>
 
               {q.image && (
@@ -180,62 +120,39 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
                 </div>
               )}
 
-              <div className="grid md:grid-cols-[176px_1fr] gap-6 items-center">
-                <div
-                  className="w-40 h-40 rounded-full relative mx-auto border-2 border-white/15 shadow-lg"
-                  style={{ background: buildConicCss(q.rankings) }}
-                  aria-label={`${q.label} pie chart`}
-                >
-                  <div className="absolute inset-8 rounded-full bg-[#08100d] flex flex-col items-center justify-center text-center font-mono">
-                    <span className="text-xl font-bold text-white">{q.totalVotes}</span>
-                    <span className="text-[9px] uppercase tracking-widest text-white/50">Votes</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {q.rankings.map((r, idx) => {
-                    const col = CHART_PALETTE[idx % CHART_PALETTE.length];
-                    const isWinner = r.rank === 1 && r.count > 0;
-                    return (
-                      <div key={r.option} className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3 text-sm">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="font-mono text-xs font-bold shrink-0 inline-flex items-center gap-1"
-                              style={{ color: isWinner ? '#facc15' : 'rgba(255,255,255,0.65)' }}
-                            >
-                              {isWinner && <Award size={13} />}#{r.rank}
-                            </span>
-                            <span
-                              className="w-2.5 h-2.5 rounded-xs shrink-0"
-                              style={{ backgroundColor: col }}
-                            />
-                            {r.image && (
-                              <CloudImage
-                                src={r.image}
-                                alt={r.option}
-                                maxWidth={120}
-                                className="w-8 h-8 object-cover rounded border border-white/15 shrink-0"
-                              />
-                            )}
-                            <span className={`truncate ${isWinner ? 'font-bold text-white' : 'text-gray-200'}`}>
-                              {r.option}
-                            </span>
-                          </div>
-                          <span className="font-mono text-xs text-white shrink-0">
-                            {r.count} ({r.percentage}%)
-                          </span>
-                        </div>
-                        <div className="h-2 w-full bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full transition-all duration-500"
-                            style={{ width: `${r.percentage}%`, backgroundColor: col }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="space-y-2.5">
+                {q.rankings.map((r) => {
+                  const isFirst = r.rank === 1;
+                  return (
+                    <div
+                      key={r.option}
+                      className={`px-4 py-3 border flex items-center gap-3.5 transition-all ${
+                        isFirst
+                          ? 'border-amber-400/50 bg-amber-400/10'
+                          : 'border-white/10 bg-[#0b1411]'
+                      }`}
+                    >
+                      <span
+                        className="font-mono text-sm font-bold shrink-0 inline-flex items-center gap-1.5 min-w-[44px]"
+                        style={{ color: isFirst ? '#facc15' : 'var(--valo-green, #16ff8d)' }}
+                      >
+                        {isFirst && <Award size={15} />}
+                        #{r.rank}
+                      </span>
+                      {r.image && (
+                        <CloudImage
+                          src={r.image}
+                          alt={r.option}
+                          maxWidth={140}
+                          className="w-10 h-10 object-cover rounded border border-white/15 shrink-0"
+                        />
+                      )}
+                      <span className={`font-display text-sm md:text-base uppercase tracking-wide ${isFirst ? 'font-bold text-white' : 'text-gray-200'}`}>
+                        {r.option}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -244,4 +161,3 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
     </div>
   );
 };
-
