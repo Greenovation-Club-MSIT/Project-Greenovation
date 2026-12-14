@@ -80,50 +80,26 @@
     "longDescription": "Official orientation introducing the missions, upcoming projects, and core units of Greenovation Club to new students."
   },
   {
-    "title": "Testing",
-    "location": "Test Site",
-    "image": "/images/events/6_1797098714466_9695bb6e.jpg",
-    "description": "testing",
-    "longDescription": "test\n",
+    "title": "HANDICRAFTS USING WASTE COMPETITION 2.0",
+    "location": "Meghnad Saha Institute of Technology",
+    "image": "/images/events/935509955_18002977743046095_6299377335328223447__1797175077617_1d34ee11.webp",
+    "description": "Organized by the Greenovation Club, MSIT in association with the Institution's Innovation Council (IIC), the Handicrafts Using Waste Competition challenges students to transform everyday discarded materials into innovative, functional, and artistic creations. The event promotes sustainable thinking and hands-on creativity while driving environmental awareness across the campus.",
+    "longDescription": "",
     "registerButtonLabel": "",
     "redirectUrl": "",
-    "startTime": 1797185040,
-    "endTime": 1797188640,
-    "hasForm": true,
+    "startTime": 1797247800,
+    "endTime": 1797588000,
+    "hasForm": false,
     "formConfig": {
-      "heading": "Testing Registration",
+      "heading": "HANDICRAFTS USING WASTE COMPETITION 2.0 Registration",
       "notice": "",
       "registerButtonLabel": "",
       "submitButtonLabel": "",
       "oneSubmissionPerIp": false,
-      "blockVpn": true,
-      "showResultsAfterEnd": true,
-      "formFields": [
-        {
-          "id": "q_1797098744166_871",
-          "label": "Test question",
-          "type": "poll",
-          "required": true,
-          "allowMultiple": true,
-          "maxSelections": 3,
-          "exactSelections": true,
-          "placeholder": "",
-          "image": "",
-          "options": [
-            "Option 1",
-            "Option 2",
-            "Option 3",
-            "Option 4",
-            "Option 5",
-            "Option 6",
-            "Option 7",
-            "Option 8",
-            "Option 9"
-          ],
-          "optionImages": {}
-        }
-      ]
+      "blockVpn": false,
+      "showResultsAfterEnd": false,
+      "formFields": []
     },
-    "id": "e_1797098784453"
+    "id": "e_1797175247283"
   }
 ]
