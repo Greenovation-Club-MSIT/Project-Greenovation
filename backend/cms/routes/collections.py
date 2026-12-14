@@ -676,6 +676,9 @@ def get_public_form_results():
     if not stats["isEnded"]:
         return error_response(403, "Results will be visible only after the form deadline ends.")
 
+    poll_questions = [q for q in stats["questionStats"] if q.get("isPoll")]
+    target_questions = poll_questions or [q for q in stats["questionStats"] if q.get("isChoice")]
+
     public_questions = [
         {
             "id": q["id"],
@@ -684,11 +687,16 @@ def get_public_form_results():
             "isChoice": q["isChoice"],
             "isPoll": q["isPoll"],
             "image": q["image"],
-            "totalVotes": q.get("totalVotes", q.get("totalResponses", 0)),
-            "rankings": q.get("rankings", []),
+            "rankings": [
+                {
+                    "rank": r["rank"],
+                    "option": r["option"],
+                    **({"image": r["image"]} if r.get("image") else {}),
+                }
+                for r in q.get("rankings", [])
+            ],
         }
-        for q in stats["questionStats"]
-        if q["isChoice"]
+        for q in target_questions
     ]
     return json_response(
         200,
@@ -696,10 +704,8 @@ def get_public_form_results():
             "scope": stats["scope"],
             "heading": stats["heading"],
             "notice": stats["notice"],
-            "totalResponses": stats["totalResponses"],
             "ended": True,
             "questions": public_questions,
-            "countryBreakdown": stats["countryBreakdown"],
         },
     )
 
