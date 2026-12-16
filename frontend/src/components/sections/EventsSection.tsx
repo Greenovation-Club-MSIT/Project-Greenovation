@@ -507,7 +507,7 @@ export const EventsSection: React.FC = () => {
                         </ValoButton>
                       )}
 
-                      {selectedCat === 'past' && selectedEvent.hasForm && selectedEvent.formConfig?.showResultsAfterEnd && (
+                      {selectedCat === 'past' && selectedEvent.hasForm && selectedEvent.formConfig?.resultsPublished && (
                         <ValoButton
                           className="w-full"
                           onClick={() => {

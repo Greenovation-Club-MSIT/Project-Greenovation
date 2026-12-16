@@ -132,6 +132,7 @@ def _sanitize_form_config(raw_cfg: dict | None, fallback_heading: str = "REGISTR
         "oneSubmissionPerIp": bool(cfg.get("oneSubmissionPerIp", False)),
         "blockVpn": bool(cfg.get("blockVpn", False)),
         "showResultsAfterEnd": bool(cfg.get("showResultsAfterEnd", False)),
+        "resultsPublished": bool(cfg.get("resultsPublished", False)),
         "formFields": _sanitize_form_fields(cfg.get("formFields")),
     }
 
@@ -498,6 +499,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
     has_sheet = False
     is_ended = False
     show_results_after_end = False
+    results_published = False
 
     if is_event:
         event_id = clean_scope.split(":", 1)[1]
@@ -511,6 +513,10 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         notice = str(cfg.get("notice") or "")
         form_fields = cfg.get("formFields") or []
         show_results_after_end = bool(cfg.get("showResultsAfterEnd", False))
+        results_published = bool(cfg.get("resultsPublished", False))
+        vis_doc = settings_col.find_one({"_id": f"results_visibility:{clean_scope}"})
+        if vis_doc and "published" in vis_doc:
+            results_published = bool(vis_doc["published"])
         has_sheet = bool(_get_form_destination(clean_scope) or str(cfg.get("sheetUrl") or cfg.get("submitUrl") or "").strip())
         end_ts = ev.get("endTime")
         if end_ts not in (None, ""):
@@ -524,6 +530,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         notice = str(rec.get("openNotice") or rec.get("notice") or "")
         form_fields = rec.get("formFields") or []
         show_results_after_end = bool(rec.get("showResultsAfterEnd", False))
+        results_published = show_results_after_end
         has_sheet = bool(_get_form_destination("recruitment") or str(rec.get("sheetUrl") or rec.get("submitUrl") or "").strip())
         is_ended = not bool(rec.get("isOpen", False))
         subs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1).limit(500))
@@ -646,6 +653,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         "hasSheet": has_sheet,
         "isEnded": is_ended,
         "showResultsAfterEnd": show_results_after_end,
+        "resultsPublished": results_published,
         "fields": all_fields,
         "questionStats": question_stats,
         "countryBreakdown": country_breakdown,
@@ -671,7 +679,10 @@ def get_public_form_results():
     stats = _compute_scope_analytics(scope, use_live_request=True)
     if not stats:
         return error_response(404, "Form not found.")
-    if not stats["showResultsAfterEnd"]:
+    if scope.startswith("events:"):
+        if not stats.get("resultsPublished"):
+            return error_response(403, "Vote results have not been published yet.")
+    elif not stats["showResultsAfterEnd"]:
         return error_response(403, "Results viewing is not enabled for this form.")
     if not stats["isEnded"]:
         return error_response(403, "Results will be visible only after the form deadline ends.")
@@ -898,6 +909,87 @@ def submit_event_form(event_id: str):
         )
     except Exception as err:
         return error_response(500, f"Submission error: {err}", err)
+
+
+@collections_bp.route("/api/events/<event_id>/publish-results", methods=["POST"])
+def publish_event_vote_results(event_id: str):
+    user = get_current_user()
+    if not user:
+        return error_response(401, "Administrative authorization required")
+
+    body = request.get_json(force=True, silent=True) or {}
+    publish_flag = bool(body.get("publish", True)) if isinstance(body, dict) else True
+
+    current_data = read_data_file("events.json")
+    if current_data is None:
+        return error_response(404, "Events collection not found.")
+
+    is_bare_array = isinstance(current_data, list)
+    list_key = None if is_bare_array else (next(iter(current_data.keys()), None) or "events")
+    items = list(current_data) if is_bare_array else list(current_data.get(list_key) or [])
+    idx = next((i for i, e in enumerate(items) if isinstance(e, dict) and e.get("id") == event_id), -1)
+    if idx == -1:
+        return error_response(404, "Event not found.")
+
+    ev = dict(items[idx])
+    if not ev.get("hasForm"):
+        return error_response(400, "No form or poll is configured for this event.")
+
+    end_ts = ev.get("endTime")
+    is_ended = False
+    if end_ts not in (None, ""):
+        end_sec = float(end_ts) / 1000.0 if float(end_ts) > 10_000_000_000 else float(end_ts)
+        is_ended = time.time() > end_sec
+
+    if publish_flag and not is_ended:
+        return error_response(400, "Vote results can only be published after the event duration has ended.")
+
+    next_fc = dict(ev.get("formConfig") or {})
+    next_fc["resultsPublished"] = publish_flag
+    if publish_flag:
+        next_fc["resultsPublishedAt"] = utc_now().isoformat()
+    else:
+        next_fc.pop("resultsPublishedAt", None)
+    ev["formConfig"] = next_fc
+    items[idx] = ev
+
+    updated_payload = items if is_bare_array else {**current_data, list_key: items}
+    write_data_file("events.json", updated_payload)
+    set_pending_changes(True)
+
+    settings_col.update_one(
+        {"_id": f"results_visibility:events:{event_id}"},
+        {"$set": {"published": publish_flag, "updatedAt": utc_now(), "updatedBy": user["email"]}},
+        upsert=True,
+    )
+
+    target = get_deployment_target()
+    auto_deploying = False
+    if target != "prod" or user.get("role") == "super_admin":
+        auto_deploying = start_publish_job(target, user["email"])
+
+    msg = (
+        f"Vote results published — deploying live to {target.upper()}..."
+        if (publish_flag and auto_deploying)
+        else (
+            "Vote results marked published. Click Publish to push static events.json live."
+            if publish_flag
+            else f"Vote results hidden — updating {target.upper()}..."
+            if auto_deploying
+            else "Vote results hidden. Click Publish to push static events.json live."
+        )
+    )
+    return json_response(
+        200,
+        {
+            "success": True,
+            "eventId": event_id,
+            "resultsPublished": publish_flag,
+            "autoDeploying": auto_deploying,
+            "target": target,
+            "message": msg,
+        },
+    )
 
 
 @collections_bp.route("/api/events/<event_id>/submissions", methods=["GET"])
@@ -1178,7 +1270,11 @@ def collection_crud(collection_name: str, item_id: str | None = None):
                         body["redirectUrl"] = ""
                     if "formConfig" in body and isinstance(body["formConfig"], dict):
                         _save_form_destination(f"events:{item_id}", str(body["formConfig"].get("sheetUrl") or body["formConfig"].get("submitUrl") or ""))
-                        body["formConfig"] = _sanitize_form_config(body["formConfig"], f"{body.get('title') or items[idx].get('title') or 'Event'} Registration")
+                        existing_fc = items[idx].get("formConfig") if isinstance(items[idx], dict) and isinstance(items[idx].get("formConfig"), dict) else {}
+                        raw_fc = dict(body["formConfig"])
+                        if "resultsPublished" not in raw_fc and existing_fc.get("resultsPublished"):
+                            raw_fc["resultsPublished"] = True
+                        body["formConfig"] = _sanitize_form_config(raw_fc, f"{body.get('title') or items[idx].get('title') or 'Event'} Registration")
                 merged_existing = dict(items[idx]) if isinstance(items[idx], dict) else {}
                 tenure_err = _normalize_member_tenure(body, existing=merged_existing, is_create=False)
                 if tenure_err:
