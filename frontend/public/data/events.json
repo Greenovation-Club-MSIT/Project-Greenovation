@@ -82,13 +82,13 @@
   {
     "title": "HANDICRAFTS USING WASTE COMPETITION 2.0",
     "location": "Meghnad Saha Institute of Technology",
-    "image": "/images/events/Handicrafts_2_0_1797248127681_06a30836.jpeg",
+    "image": "/images/events/Handicrafts_2_0_1797455735178_1a4e1cb4.jpeg",
     "description": "Organized by the Greenovation Club, MSIT in association with the Institution's Innovation Council (IIC), the Handicrafts Using Waste Competition challenges students to transform everyday discarded materials into innovative, functional, and artistic creations. The event promotes sustainable thinking and hands-on creativity while driving environmental awareness across the campus.",
     "longDescription": "",
     "registerButtonLabel": "",
     "redirectUrl": "",
     "startTime": 1797247800,
-    "endTime": 1797588000,
+    "endTime": 1797933600,
     "hasForm": false,
     "formConfig": {
       "heading": "HANDICRAFTS USING WASTE COMPETITION 2.0 Registration",
@@ -98,6 +98,7 @@
       "oneSubmissionPerIp": false,
       "blockVpn": false,
       "showResultsAfterEnd": false,
+      "resultsPublished": false,
       "formFields": []
     },
     "id": "e_1797175247283"
