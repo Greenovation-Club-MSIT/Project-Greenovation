@@ -1632,8 +1632,11 @@
               ${d.totalResponses} ${d.totalResponses === 1 ? "Response" : "Responses"}
             </div>
             <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-top:0.15rem;">
-              MongoDB: ${d.mongoResponsesCount || 0} &bull; Sheets Logs: ${d.sheetLogsCount || 0} &bull; Results After End:
-              <strong style="color:${d.showResultsAfterEnd ? 'var(--valo-green)' : '#ff9ca4'};">${d.showResultsAfterEnd ? 'PUBLIC AFTER END' : 'ADMIN ONLY'}</strong>
+              MongoDB: ${d.mongoResponsesCount || 0} &bull; Sheets Logs: ${d.sheetLogsCount || 0} &bull; Public Results:
+              ${d.scope && d.scope.startsWith("events:")
+                ? `<strong style="color:${d.resultsPublished ? 'var(--valo-green)' : '#ff9ca4'};">${d.resultsPublished ? 'PUBLISHED LIVE' : 'ADMIN ONLY'}</strong>`
+                : `<strong style="color:${d.showResultsAfterEnd ? 'var(--valo-green)' : '#ff9ca4'};">${d.showResultsAfterEnd ? 'PUBLIC AFTER END' : 'ADMIN ONLY'}</strong>`
+              }
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
@@ -2042,6 +2045,28 @@
       }
     }
 
+    async function toggleEventResultsPublish(eventId, publishFlag) {
+      if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); return; }
+      await runWithBusy(publishFlag ? "PUBLISHING VOTE RESULTS..." : "HIDING VOTE RESULTS...", async () => {
+        try {
+          const res = await apiRequest(`/api/events/${encodeURIComponent(eventId)}/publish-results`, "POST", { publish: publishFlag });
+          const ev = (collectionData.events || []).find(i => i.id === eventId);
+          if (ev) {
+            ev.formConfig = { ...(ev.formConfig || {}), resultsPublished: Boolean(res.resultsPublished) };
+          }
+          showToast(res.message || (publishFlag ? "Vote results published!" : "Vote results hidden."));
+          await Promise.all([openEventDetailView(eventId), fetchStats()]);
+          if (res.autoDeploying) {
+            publishState = { running: true, pendingChanges: true };
+            syncPublishButtonUi();
+            startPublishPolling();
+          }
+        } catch (err) {
+          showToast(err.message || "Could not update vote results status.");
+        }
+      });
+    }
+
     async function openEventDetailView(id) {
       const ev = (collectionData.events || []).find(i => i.id === id);
       if (!ev) { showToast("Event not found"); return; }
@@ -2056,6 +2081,16 @@
       const publicRegUrl = `${siteUrl}/events/${encodeURIComponent(ev.id)}/register`;
       const ctaLabel = (ev.registerButtonLabel || cfg.registerButtonLabel || "").trim() || "Initialize Registration";
       const redirectUrl = (ev.redirectUrl || cfg.redirectUrl || "").trim();
+      const toMs = (t) => (Number(t) < 10000000000 ? Number(t) * 1000 : Number(t));
+      const hasEnded = Boolean(ev.endTime && Date.now() > toMs(ev.endTime));
+      const resultsPublished = Boolean(cfg.resultsPublished);
+      const publishResultsBtnHtml = ev.hasForm
+        ? (!hasEnded
+            ? `<button type="button" class="btn-sm btn-ghost" disabled title="Available after the event duration has ended" style="opacity:0.55; cursor:not-allowed;">Publish Vote Results (After Event Ends)</button>`
+            : (resultsPublished
+                ? `<button type="button" class="btn-sm btn-delete" onclick="toggleEventResultsPublish('${escapeHtml(ev.id)}', false)">&#10003; Results Live (Hide Results)</button>`
+                : `<button type="button" class="btn-create" style="padding:0.42rem 0.9rem; font-size:0.72rem;" onclick="toggleEventResultsPublish('${escapeHtml(ev.id)}', true)">Publish Vote Results</button>`))
+        : "";
 
       document.getElementById("app-content").innerHTML = `
         <div class="event-detail-shell">
@@ -2066,6 +2101,7 @@
               <span style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">ID // ${escapeHtml(ev.id)}</span>
             </div>
             <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              ${publishResultsBtnHtml}
               ${ev.hasForm ? `<a href="${sanitizeUrl(publicRegUrl)}" target="_blank" rel="noopener noreferrer" class="btn-sm btn-edit btn-readonly-copy" style="text-decoration:none;">Open Form Route ↗</a>` : ''}
               <button type="button" class="btn-sm btn-edit" onclick="openEditModal('events', '${escapeHtml(ev.id)}')">Edit Event</button>
               <button type="button" class="btn-sm btn-delete" onclick="deleteItem('events', '${escapeHtml(ev.id)}')">Delete</button>
@@ -2159,8 +2195,8 @@
                   <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${cfg.blockVpn ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${cfg.blockVpn ? 'var(--valo-green)' : 'var(--text-muted)'};">
                     ${cfg.blockVpn ? '✓ VPN / TOR BLOCKED' : 'VPN ALLOWED'}
                   </span>
-                  <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${cfg.showResultsAfterEnd ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${cfg.showResultsAfterEnd ? 'var(--valo-green)' : '#ff9ca4'};">
-                    ${cfg.showResultsAfterEnd ? 'RESULTS PUBLIC AFTER END' : 'RESULTS ADMIN ONLY'}
+                  <span style="padding:0.3rem 0.6rem; background:rgba(15,25,35,0.9); border:1px solid ${resultsPublished ? 'var(--valo-green)' : 'rgba(255,255,255,0.12)'}; font-family:var(--font-mono); font-size:0.68rem; color:${resultsPublished ? 'var(--valo-green)' : '#ff9ca4'};">
+                    ${resultsPublished ? 'VOTE RESULTS PUBLISHED LIVE' : (hasEnded ? 'RESULTS HIDDEN (PUBLISH ABOVE)' : 'RESULTS HIDDEN UNTIL PUBLISHED')}
                   </span>
                 </div>
               </div>
@@ -2191,7 +2227,10 @@
                 <div class="detail-section-kicker">03 // Live Analytics, Charts &amp; Responses</div>
                 <h3 class="detail-section-title">Form Analytics, Poll Rankings &amp; Origin Breakdown</h3>
               </div>
-              <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadEventSubmissions('${escapeHtml(ev.id)}', 'event-detail-submissions')">↻ Refresh Analytics</button>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                ${publishResultsBtnHtml}
+                <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadEventSubmissions('${escapeHtml(ev.id)}', 'event-detail-submissions')">↻ Refresh Analytics</button>
+              </div>
             </div>
             <div id="event-detail-submissions"></div>
           </section>
@@ -2645,13 +2684,6 @@
                   </div>
                 </label>
               </div>
-              <label style="display:flex; align-items:center; gap:0.65rem; padding:0.7rem; background:rgba(15,25,35,0.7); border:1px solid rgba(22,255,141,0.22); cursor:pointer; margin-bottom:0.85rem;">
-                <input type="checkbox" id="event-form-show-results" ${evCfg.showResultsAfterEnd ? 'checked' : ''} style="width:17px; height:17px; accent-color:var(--valo-green);" />
-                <div>
-                  <div style="font-family:var(--font-mono); font-size:0.7rem; font-weight:700; color:#fff; text-transform:uppercase;">Show Results Publicly After Event Ends</div>
-                  <div style="font-size:0.66rem; color:var(--text-muted);">Allows visitors to view poll rankings &amp; charts on the same form link only after the event end time</div>
-                </div>
-              </label>
               <div style="display:flex; justify-content:space-between; align-items:center; margin:0.75rem 0;">
                 <span class="form-label" style="margin:0;">Event Form &amp; Poll Questions</span>
                 <button type="button" class="btn-sm btn-edit" onclick="addBuilderField('event')">+ Add Question / Poll</button>
@@ -2760,6 +2792,8 @@
         payload.hasForm = Boolean(document.getElementById("event-has-form")?.checked);
         payload.registerButtonLabel = document.getElementById("event-form-register-btn")?.value || "";
         payload.redirectUrl = payload.hasForm ? "" : (document.getElementById("event-redirect-link")?.value || "").trim();
+        const existingEv = editingId ? (collectionData.events || []).find(i => i.id === editingId) : null;
+        const keepResultsPublished = Boolean(existingEv?.formConfig?.resultsPublished);
         payload.formConfig = payload.hasForm ? {
           heading: document.getElementById("event-form-heading")?.value || "",
           notice: document.getElementById("event-form-notice")?.value || "",
@@ -2768,9 +2802,9 @@
           sheetUrl: document.getElementById("event-form-sheet-url")?.value || "",
           oneSubmissionPerIp: Boolean(document.getElementById("event-form-one-per-ip")?.checked),
           blockVpn: Boolean(document.getElementById("event-form-block-vpn")?.checked),
-          showResultsAfterEnd: Boolean(document.getElementById("event-form-show-results")?.checked),
+          resultsPublished: keepResultsPublished,
           formFields: formBuilders.event || []
-        } : { heading: "", notice: "", registerButtonLabel: payload.registerButtonLabel, submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, showResultsAfterEnd: false, formFields: [] };
+        } : { heading: "", notice: "", registerButtonLabel: payload.registerButtonLabel, submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, resultsPublished: false, formFields: [] };
       }
       if (targetCol === "magazines") {
         payload.year = {

@@ -33,7 +33,7 @@ export const EventRegisterPage: React.FC = () => {
 
   const isPast = event ? getTrustedNowMs() > toMilliseconds(event.endTime) : false;
   const formAvailable = Boolean(event && event.hasForm && !isPast);
-  const showEndedResults = Boolean(event && event.hasForm && isPast && event.formConfig?.showResultsAfterEnd);
+  const showEndedResults = Boolean(event && event.hasForm && isPast && event.formConfig?.resultsPublished);
 
   useEffect(() => {
     if (loading || !formAvailable) return;

@@ -27,6 +27,7 @@ export interface EventFormConfig {
   oneSubmissionPerIp?: boolean;
   blockVpn?: boolean;
   showResultsAfterEnd?: boolean;
+  resultsPublished?: boolean;
   formFields?: FormField[];
 }
 
