@@ -421,7 +421,28 @@ export const EventsSection: React.FC = () => {
         {selectedEvent && (() => {
           const selectedCat = getEventCategory(selectedEvent, currentTime);
           const dateStr = formatEventDate(selectedEvent.startTime, selectedEvent.endTime);
-          const timeStr = formatEventTime(selectedEvent.startTime, selectedEvent.endTime);
+          const formatDurationPart = (rawTs?: number) => {
+            if (!rawTs) return '';
+            const d = new Date(rawTs < 1e12 ? rawTs * 1000 : rawTs);
+            if (Number.isNaN(d.getTime())) return '';
+            const day = d.getDate();
+            const mod100 = day % 100;
+            const suffix = (mod100 >= 11 && mod100 <= 13)
+              ? 'th'
+              : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+            const month = d.toLocaleString('en-US', { month: 'short' });
+            const h24 = d.getHours();
+            const mins = d.getMinutes();
+            const ampm = h24 >= 12 ? 'pm' : 'am';
+            const h12 = h24 % 12 || 12;
+            const minPart = mins > 0 ? `:${String(mins).padStart(2, '0')}` : '';
+            return `${day}${suffix} ${month}, ${h12}${minPart}${ampm}`;
+          };
+          const startPart = formatDurationPart(selectedEvent.startTime);
+          const endPart = formatDurationPart(selectedEvent.endTime);
+          const durationStr = startPart && endPart && endPart !== startPart
+            ? `${startPart} - ${endPart}`
+            : (startPart || endPart || 'TBA');
           return (
             <motion.div
               initial={{ opacity: 0 }}
@@ -466,8 +487,8 @@ export const EventsSection: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <div className="bg-valo-green/10 p-2 text-valo-green"><Clock size={20} /></div>
                           <div>
-                            <p className="text-[10px] font-mono uppercase text-white/40">Launch Time</p>
-                            <p className="font-bold">{timeStr}</p>
+                            <p className="text-[10px] font-mono uppercase text-white/40">Event Duration</p>
+                            <p className="font-bold">{durationStr}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
