@@ -95,7 +95,7 @@
       "notice": "Fill up your full name. One can vote maximum 3 people.",
       "registerButtonLabel": "Voting for Popular Choice Award",
       "submitButtonLabel": "Submit My Vote",
-      "oneSubmissionPerIp": true,
+      "oneSubmissionPerIp": false,
       "blockVpn": true,
       "showResultsAfterEnd": false,
       "resultsPublished": false,
