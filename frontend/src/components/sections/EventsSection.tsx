@@ -444,9 +444,9 @@ export const EventsSection: React.FC = () => {
                   >
                     <X />
                   </button>
-                  <div className="grid md:grid-cols-2">
-                    <div className="h-64 md:h-auto">
-                      <CloudImage src={selectedEvent.image} alt={selectedEvent.title} maxWidth={1400} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  <div className="grid md:grid-cols-[minmax(280px,46%)_1fr]">
+                    <div className="bg-[#060d0a] flex items-center justify-center p-4 md:p-6 border-b md:border-b-0 md:border-r border-white/10">
+                      <CloudImage src={selectedEvent.image} alt={selectedEvent.title} maxWidth={1400} className="w-full h-auto max-h-[75vh] object-contain mx-auto" referrerPolicy="no-referrer" />
                     </div>
                     <div className="p-8 md:p-12">
                       <div className="flex items-center gap-2 mb-4">

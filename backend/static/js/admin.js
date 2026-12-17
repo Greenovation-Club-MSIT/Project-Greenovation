@@ -1234,7 +1234,39 @@
         : `Zero-credentials Google Sheets: in your Sheet open <strong>Extensions &rarr; Apps Script</strong>, <button type="button" class="btn-sm btn-edit btn-readonly-copy" style="padding:0.15rem 0.5rem; font-size:0.62rem;" onclick="copyAppsScriptCode()">Copy Apps Script</button>, Deploy as Web App (<strong>Anyone</strong>), and paste the <code>script.google.com/macros/s/.../exec</code> URL above. Leave blank for MongoDB.`;
     }
 
-    function uploadBuilderImage(e, scope, idx, optionKey = null) {
+    function resolveBuilderOptionKey(item, optionRef) {
+      if (typeof optionRef === "number") {
+        return Array.isArray(item?.options) && optionRef >= 0 && optionRef < item.options.length
+          ? item.options[optionRef]
+          : null;
+      }
+      return optionRef;
+    }
+
+    function normalizeFormFieldsForSave(fields) {
+      return (Array.isArray(fields) ? fields : []).map(field => {
+        const next = { ...field };
+        if (Array.isArray(field.options)) {
+          const rawImages = field.optionImages && typeof field.optionImages === "object" ? field.optionImages : {};
+          const cleanOptions = [];
+          const cleanImages = {};
+          field.options.forEach(rawOpt => {
+            const cleanOpt = String(rawOpt || "").trim();
+            if (!cleanOpt) return;
+            cleanOptions.push(cleanOpt);
+            const imgUrl = rawImages[cleanOpt] || rawImages[rawOpt] || "";
+            if (imgUrl) cleanImages[cleanOpt] = imgUrl;
+          });
+          next.options = cleanOptions;
+          if (field.optionImages !== undefined || Object.keys(cleanImages).length > 0) {
+            next.optionImages = cleanImages;
+          }
+        }
+        return next;
+      });
+    }
+
+    function uploadBuilderImage(e, scope, idx, optionRef = null) {
       const file = e.target.files[0];
       if (!file) return;
       if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); e.target.value = ""; return; }
@@ -1245,7 +1277,8 @@
             const res = await apiRequest("/api/upload", "POST", { filename: file.name, data: reader.result, target: "forms" });
             const item = formBuilders[scope]?.[idx];
             if (item) {
-              if (optionKey !== null) {
+              const optionKey = resolveBuilderOptionKey(item, optionRef);
+              if (optionKey !== null && optionKey !== undefined) {
                 item.optionImages = { ...(item.optionImages || {}), [optionKey]: res.url };
               } else {
                 item.image = res.url;
@@ -1263,10 +1296,11 @@
       reader.readAsDataURL(file);
     }
 
-    function clearBuilderImage(scope, idx, optionKey = null) {
+    function clearBuilderImage(scope, idx, optionRef = null) {
       const item = formBuilders[scope]?.[idx];
       if (!item) return;
-      if (optionKey !== null && item.optionImages) {
+      const optionKey = resolveBuilderOptionKey(item, optionRef);
+      if (optionKey !== null && optionKey !== undefined && item.optionImages) {
         delete item.optionImages[optionKey];
       } else {
         item.image = "";
@@ -1286,7 +1320,7 @@
         const hasOpts = ["select", "radio", "checkbox", "poll"].includes(q.type);
         const hasMaxSel = ["radio", "checkbox", "poll"].includes(q.type);
         const supportsOptImgs = ["radio", "checkbox", "poll"].includes(q.type);
-        const parsedCount = q.maxSelections ? Math.max(1, Math.min(30, parseInt(String(q.maxSelections), 10) || 1)) : 0;
+        const parsedCount = q.maxSelections ? Math.max(1, Math.min(500, parseInt(String(q.maxSelections), 10) || 1)) : 0;
         const currentInt = q.type === "checkbox" ? parsedCount : Math.max(1, parsedCount || 1);
         const hasNumericLimit = currentInt > 0;
         const isExactMode = Boolean(hasNumericLimit && q.exactSelections);
@@ -1313,9 +1347,9 @@
                   <input class="form-control" style="flex:1; padding:0.42rem 0.6rem; font-size:0.8rem;" placeholder="Option ${oIdx + 1}" value="${escapeHtml(opt)}" oninput="updateBuilderOption('${scope}', ${idx}, ${oIdx}, this.value)" required />
                   ${supportsOptImgs ? `
                     ${optImg ? `<img src="${sanitizeUrl(optImg)}" style="width:28px; height:28px; object-fit:cover; border:1px solid rgba(22,255,141,0.4); flex-shrink:0;" />` : ''}
-                    <input type="file" id="${oInputId}" accept="image/*" style="display:none;" onchange="uploadBuilderImage(event, '${scope}', ${idx}, ${JSON.stringify(opt).replace(/"/g, '&quot;')})" />
+                    <input type="file" id="${oInputId}" accept="image/*" style="display:none;" onchange="uploadBuilderImage(event, '${scope}', ${idx}, ${oIdx})" />
                     <button type="button" class="btn-sm btn-edit" style="padding:0.28rem 0.5rem; font-size:0.62rem; flex-shrink:0;" onclick="document.getElementById('${oInputId}').click()">${optImg ? 'Img' : '+ Img'}</button>
-                    ${optImg ? `<button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.45rem; font-size:0.62rem; flex-shrink:0;" title="Remove image" onclick="clearBuilderImage('${scope}', ${idx}, ${JSON.stringify(opt).replace(/"/g, '&quot;')})">✕ Img</button>` : ''}
+                    ${optImg ? `<button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.45rem; font-size:0.62rem; flex-shrink:0;" title="Remove image" onclick="clearBuilderImage('${scope}', ${idx}, ${oIdx})">✕ Img</button>` : ''}
                   ` : ''}
                   <button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.5rem; font-size:0.68rem; flex-shrink:0;" title="Remove option" onclick="removeBuilderOption('${scope}', ${idx}, ${oIdx})">&times;</button>
                 </div>`;
@@ -1362,8 +1396,8 @@
                 <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
                   <div style="display:inline-flex; align-items:center; border:1px solid rgba(22,255,141,0.3); background:var(--valo-bg-deep);">
                     <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, -1)" ${(q.type === 'checkbox' ? currentInt === 0 : currentInt <= 1) ? 'disabled' : ''}>&minus;</button>
-                    <input type="number" min="${q.type === 'checkbox' ? 0 : 1}" max="30" step="1" class="form-control" style="width:58px; text-align:center; border:none; padding:0.32rem 0.25rem; font-family:var(--font-mono); font-size:0.84rem; clip-path:none;" value="${currentInt}" onchange="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
-                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, 1)" ${currentInt >= 30 ? 'disabled' : ''}>+</button>
+                    <input type="number" min="${q.type === 'checkbox' ? 0 : 1}" max="500" step="1" class="form-control" style="width:58px; text-align:center; border:none; padding:0.32rem 0.25rem; font-family:var(--font-mono); font-size:0.84rem; clip-path:none;" value="${currentInt}" onchange="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
+                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, 1)" ${currentInt >= 500 ? 'disabled' : ''}>+</button>
                   </div>
                   ${q.type === 'checkbox' ? `<button type="button" class="pill ${currentInt === 0 ? 'active' : ''}" style="padding:0.3rem 0.6rem;" onclick="updateBuilderField('${scope}', ${idx}, 'maxSelections', 0)">Any</button>` : ''}
                   <div style="display:inline-flex; border:1px solid rgba(255,255,255,0.16); opacity:${hasNumericLimit ? '1' : '0.45'}; pointer-events:${hasNumericLimit ? 'auto' : 'none'};">
@@ -1418,9 +1452,11 @@
       if (!item || !Array.isArray(item.options)) return;
       const oldVal = item.options[oIdx];
       item.options[oIdx] = val;
-      if (item.optionImages && oldVal && oldVal !== val && item.optionImages[oldVal]) {
+      if (item.optionImages && oldVal !== undefined && oldVal !== null && oldVal !== val && Object.prototype.hasOwnProperty.call(item.optionImages, oldVal)) {
         item.optionImages[val] = item.optionImages[oldVal];
-        delete item.optionImages[oldVal];
+        if (!item.options.includes(oldVal)) {
+          delete item.optionImages[oldVal];
+        }
       }
     }
 
@@ -1428,7 +1464,7 @@
       const item = formBuilders[scope]?.[idx];
       if (!item || !Array.isArray(item.options)) return;
       const removed = item.options.splice(oIdx, 1)[0];
-      if (item.optionImages && removed) {
+      if (item.optionImages && removed !== undefined && !item.options.includes(removed)) {
         delete item.optionImages[removed];
       }
       renderFormBuilderList(scope);
@@ -1477,7 +1513,7 @@
       const item = list[idx];
       const minVal = item.type === "checkbox" ? 0 : 1;
       const cur = item.maxSelections ? (parseInt(String(item.maxSelections), 10) || minVal) : minVal;
-      const next = Math.max(minVal, Math.min(30, cur + delta));
+      const next = Math.max(minVal, Math.min(500, cur + delta));
       updateBuilderField(scope, idx, "maxSelections", next);
     }
 
@@ -1505,7 +1541,7 @@
           if (!list[idx].maxSelections) list[idx].exactSelections = false;
         } else {
           const parsed = parseInt(raw, 10);
-          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(30, parsed) : (isCheckbox ? null : 1);
+          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(500, parsed) : (isCheckbox ? null : 1);
           if (!list[idx].maxSelections) list[idx].exactSelections = false;
         }
         list[idx].allowMultiple = (list[idx].maxSelections === null && isCheckbox) || (list[idx].maxSelections !== null && list[idx].maxSelections > 1);
@@ -1704,33 +1740,39 @@
                   <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${q.totalVotes || 0} total vote(s)</div>
                 </div>
                 <div class="gf-chart-layout">
-                  <div class="gf-pie" style="background:${pieBg};">
-                    <div class="gf-pie-hole">
-                      <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
-                      <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                  <div class="gf-subsection" style="display:flex; flex-direction:column; align-items:center;">
+                    <div class="gf-subsection-title" style="align-self:flex-start;">Vote Distribution // Pie Chart</div>
+                    <div class="gf-pie" style="background:${pieBg};">
+                      <div class="gf-pie-hole">
+                        <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
+                        <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    ${rankings.map((r, idx) => {
-                      const col = GF_PALETTE[idx % GF_PALETTE.length];
-                      const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
-                      return `
-                        <div class="gf-rank-row">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.82rem;">
-                            <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
-                              <span style="font-family:var(--font-mono); font-weight:700; font-size:0.72rem; color:${rankColor};">#${r.rank}</span>
-                              <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
-                              ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:26px; height:26px; object-fit:cover; border-radius:2px;" />` : ""}
-                              <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
+                  <div class="gf-subsection">
+                    <div class="gf-subsection-title">Option Rankings (${rankings.length} Option${rankings.length === 1 ? '' : 's'})</div>
+                    <div class="gf-rankings-scroll">
+                      ${rankings.map((r, idx) => {
+                        const col = GF_PALETTE[idx % GF_PALETTE.length];
+                        const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
+                        return `
+                          <div class="gf-rank-row">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.82rem;">
+                              <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
+                                <span style="font-family:var(--font-mono); font-weight:700; font-size:0.72rem; color:${rankColor};">#${r.rank}</span>
+                                <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
+                                ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:26px; height:26px; object-fit:cover; border-radius:2px;" />` : ""}
+                                <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
+                              </div>
+                              <span style="font-family:var(--font-mono); font-size:0.74rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
                             </div>
-                            <span style="font-family:var(--font-mono); font-size:0.74rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
+                            <div class="gf-rank-bar-bg">
+                              <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
+                            </div>
                           </div>
-                          <div class="gf-rank-bar-bg">
-                            <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
-                          </div>
-                        </div>
-                      `;
-                    }).join("") || `<div style="font-size:0.76rem; color:var(--text-muted);">No options defined yet.</div>`}
+                        `;
+                      }).join("") || `<div style="font-size:0.76rem; color:var(--text-muted);">No options defined yet.</div>`}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2383,7 +2425,7 @@
           oneSubmissionPerIp: Boolean(document.getElementById("set-onePerIp")?.checked),
           blockVpn: Boolean(document.getElementById("set-blockVpn")?.checked),
           showResultsAfterEnd: Boolean(document.getElementById("set-showResultsAfterEnd")?.checked),
-          formFields: formBuilders.intake || []
+          formFields: normalizeFormFieldsForSave(formBuilders.intake || [])
         };
       } else if (section === "contact") {
         busyLabel = "DEPLOYING CONTACT DETAILS...";
@@ -2803,7 +2845,7 @@
           oneSubmissionPerIp: Boolean(document.getElementById("event-form-one-per-ip")?.checked),
           blockVpn: Boolean(document.getElementById("event-form-block-vpn")?.checked),
           resultsPublished: keepResultsPublished,
-          formFields: formBuilders.event || []
+          formFields: normalizeFormFieldsForSave(formBuilders.event || [])
         } : { heading: "", notice: "", registerButtonLabel: payload.registerButtonLabel, submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, resultsPublished: false, formFields: [] };
       }
       if (targetCol === "magazines") {
