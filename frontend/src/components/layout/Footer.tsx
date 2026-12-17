@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Leaf, Mail, Instagram, Linkedin, ArrowUp, ArrowUpRight, Youtube } from 'lucide-react';
+import { Leaf, Mail, MapPin, Instagram, Linkedin, ArrowUp, ArrowUpRight, Youtube } from 'lucide-react';
 import { useSiteConfig } from '../../utils/siteConfig';
 
 export const Footer: React.FC = () => {
@@ -80,7 +80,7 @@ export const Footer: React.FC = () => {
                 <li className="flex items-start gap-4">
                   <Mail size={18} className="text-valo-green mt-1 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-mono text-white/40 uppercase mb-1">Channel</p>
+                    <p className="text-[10px] font-mono text-white/40 uppercase mb-1">Email</p>
                     <a 
                       href={`mailto:${contact.email}`} 
                       target="_blank" 
@@ -91,6 +91,17 @@ export const Footer: React.FC = () => {
                     </a>
                   </div>
                 </li>
+                {contact.location && (
+                  <li className="flex items-start gap-4">
+                    <MapPin size={18} className="text-valo-green mt-1 shrink-0" />
+                    <div>
+                      <p className="text-[10px] font-mono text-white/40 uppercase mb-1">HQ Address</p>
+                      <p className="font-sans font-medium text-xs sm:text-sm text-white/90">
+                        {contact.location}
+                      </p>
+                    </div>
+                  </li>
+                )}
               </ul>
             </div>
             
