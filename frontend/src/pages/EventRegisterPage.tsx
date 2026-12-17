@@ -60,7 +60,7 @@ export const EventRegisterPage: React.FC = () => {
         <SectionHeader
           number="07"
           title={event ? event.title : 'Event Registration'}
-          subtitle="Mission Enrollment"
+          subtitle=""
           icon={Calendar}
         />
 

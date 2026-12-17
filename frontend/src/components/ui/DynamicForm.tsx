@@ -44,6 +44,46 @@ const getMaxSelections = (field: FormField): number | null => {
   return 1;
 };
 
+const getBrowserSubmissionKey = (scope: string) =>
+  `gcmsit_sub_${scope.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
+const hasBrowserSubmissionMarker = (scope: string): boolean => {
+  const key = getBrowserSubmissionKey(scope);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage?.getItem(key) === '1') {
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof document !== 'undefined' && document.cookie) {
+      return document.cookie.split(';').some((c) => c.trim().startsWith(`${key}=1`));
+    }
+  } catch {
+    // ignore cookie errors
+  }
+  return false;
+};
+
+const markBrowserSubmission = (scope: string): void => {
+  const key = getBrowserSubmissionKey(scope);
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage?.setItem(key, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      document.cookie = `${key}=1; path=/; max-age=31536000; SameSite=Lax`;
+    }
+  } catch {
+    // ignore cookie errors
+  }
+};
+
 export const DynamicForm: React.FC<DynamicFormProps> = ({
   fields,
   submitEndpoint,
@@ -108,9 +148,12 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       }
       const st = data.scopeState;
       if (st) {
+        const singleIp = Boolean(st.oneSubmissionPerIp || oneSubmissionPerIp);
         setServerOnePerIp(Boolean(st.oneSubmissionPerIp));
-        setAlreadySubmitted(Boolean(st.alreadySubmitted));
+        setAlreadySubmitted(Boolean(st.alreadySubmitted || (singleIp && hasBrowserSubmissionMarker(pollScope))));
         setVpnBlockedReason(st.vpnBlocked ? st.vpnReason || 'VPN / Proxy detected' : '');
+      } else if (oneSubmissionPerIp && hasBrowserSubmissionMarker(pollScope)) {
+        setAlreadySubmitted(true);
       }
     } catch {
       // Backend status optional while rendering; enforced strictly on auth & submit
@@ -265,14 +308,16 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
         }
         if (err.code === 'DUPLICATE_IP_SUBMISSION') {
           setAlreadySubmitted(true);
+          markBrowserSubmission(pollScope);
         }
         throw new Error(err.error || `Submission failed (${res.status})`);
       }
 
       setFormState('success');
       setAnswers({});
-      if (oneSubmissionPerIp) {
+      if (oneSubmissionPerIp || serverOnePerIp) {
         setAlreadySubmitted(true);
+        markBrowserSubmission(pollScope);
       }
       // End the active submission session cleanly after submission without reopening the auth gate
       void terminateFormSession('manual');
