@@ -62,7 +62,7 @@ def _sanitize_form_fields(raw_fields) -> list[dict]:
         raw_opts = f.get("options") or []
         if isinstance(raw_opts, str):
             raw_opts = [o.strip() for o in raw_opts.split(",") if o.strip()]
-        opts = [str(o).strip()[:100] for o in raw_opts if str(o).strip()][:30]
+        opts = [str(o).strip()[:100] for o in raw_opts if str(o).strip()][:500]
         raw_opt_imgs = f.get("optionImages") if isinstance(f.get("optionImages"), dict) else {}
         opt_imgs = {
             str(k).strip()[:100]: str(v).strip()[:400]
@@ -77,17 +77,17 @@ def _sanitize_form_fields(raw_fields) -> list[dict]:
         if ftype in ("radio", "poll"):
             if raw_max not in (None, "", 0, "0"):
                 try:
-                    max_sel = max(1, min(30, int(float(raw_max))))
+                    max_sel = max(1, min(500, int(float(raw_max))))
                 except (TypeError, ValueError):
                     max_sel = 1
             elif bool(f.get("allowMultiple", False)):
-                max_sel = len(opts) if opts else 30
+                max_sel = len(opts) if opts else 500
             else:
                 max_sel = 1
         elif ftype == "checkbox":
             if raw_max not in (None, "", 0, "0"):
                 try:
-                    max_sel = max(1, min(30, int(float(raw_max))))
+                    max_sel = max(1, min(500, int(float(raw_max))))
                 except (TypeError, ValueError):
                     max_sel = None
         allow_multiple = (max_sel is None and ftype == "checkbox") or (max_sel is not None and max_sel > 1)
@@ -197,7 +197,7 @@ def _clean_answers_dict(raw_answers: dict) -> dict:
         if not key:
             continue
         if isinstance(v, list):
-            clean_answers[key] = [str(item).strip()[:200] for item in v[:30]]
+            clean_answers[key] = [str(item).strip()[:200] for item in v[:500]]
         else:
             clean_answers[key] = str(v or "").strip()[:2000]
     return clean_answers

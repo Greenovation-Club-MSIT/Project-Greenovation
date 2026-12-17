@@ -1286,7 +1286,7 @@
         const hasOpts = ["select", "radio", "checkbox", "poll"].includes(q.type);
         const hasMaxSel = ["radio", "checkbox", "poll"].includes(q.type);
         const supportsOptImgs = ["radio", "checkbox", "poll"].includes(q.type);
-        const parsedCount = q.maxSelections ? Math.max(1, Math.min(30, parseInt(String(q.maxSelections), 10) || 1)) : 0;
+        const parsedCount = q.maxSelections ? Math.max(1, Math.min(500, parseInt(String(q.maxSelections), 10) || 1)) : 0;
         const currentInt = q.type === "checkbox" ? parsedCount : Math.max(1, parsedCount || 1);
         const hasNumericLimit = currentInt > 0;
         const isExactMode = Boolean(hasNumericLimit && q.exactSelections);
@@ -1362,8 +1362,8 @@
                 <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
                   <div style="display:inline-flex; align-items:center; border:1px solid rgba(22,255,141,0.3); background:var(--valo-bg-deep);">
                     <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, -1)" ${(q.type === 'checkbox' ? currentInt === 0 : currentInt <= 1) ? 'disabled' : ''}>&minus;</button>
-                    <input type="number" min="${q.type === 'checkbox' ? 0 : 1}" max="30" step="1" class="form-control" style="width:58px; text-align:center; border:none; padding:0.32rem 0.25rem; font-family:var(--font-mono); font-size:0.84rem; clip-path:none;" value="${currentInt}" onchange="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
-                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, 1)" ${currentInt >= 30 ? 'disabled' : ''}>+</button>
+                    <input type="number" min="${q.type === 'checkbox' ? 0 : 1}" max="500" step="1" class="form-control" style="width:58px; text-align:center; border:none; padding:0.32rem 0.25rem; font-family:var(--font-mono); font-size:0.84rem; clip-path:none;" value="${currentInt}" onchange="updateBuilderField('${scope}', ${idx}, 'maxSelections', this.value)" />
+                    <button type="button" class="btn-sm btn-edit" style="border:none; padding:0.32rem 0.62rem;" onclick="stepBuilderMaxSelections('${scope}', ${idx}, 1)" ${currentInt >= 500 ? 'disabled' : ''}>+</button>
                   </div>
                   ${q.type === 'checkbox' ? `<button type="button" class="pill ${currentInt === 0 ? 'active' : ''}" style="padding:0.3rem 0.6rem;" onclick="updateBuilderField('${scope}', ${idx}, 'maxSelections', 0)">Any</button>` : ''}
                   <div style="display:inline-flex; border:1px solid rgba(255,255,255,0.16); opacity:${hasNumericLimit ? '1' : '0.45'}; pointer-events:${hasNumericLimit ? 'auto' : 'none'};">
@@ -1477,7 +1477,7 @@
       const item = list[idx];
       const minVal = item.type === "checkbox" ? 0 : 1;
       const cur = item.maxSelections ? (parseInt(String(item.maxSelections), 10) || minVal) : minVal;
-      const next = Math.max(minVal, Math.min(30, cur + delta));
+      const next = Math.max(minVal, Math.min(500, cur + delta));
       updateBuilderField(scope, idx, "maxSelections", next);
     }
 
@@ -1505,7 +1505,7 @@
           if (!list[idx].maxSelections) list[idx].exactSelections = false;
         } else {
           const parsed = parseInt(raw, 10);
-          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(30, parsed) : (isCheckbox ? null : 1);
+          list[idx].maxSelections = Number.isFinite(parsed) && parsed > 0 ? Math.min(500, parsed) : (isCheckbox ? null : 1);
           if (!list[idx].maxSelections) list[idx].exactSelections = false;
         }
         list[idx].allowMultiple = (list[idx].maxSelections === null && isCheckbox) || (list[idx].maxSelections !== null && list[idx].maxSelections > 1);
@@ -1704,33 +1704,39 @@
                   <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${q.totalVotes || 0} total vote(s)</div>
                 </div>
                 <div class="gf-chart-layout">
-                  <div class="gf-pie" style="background:${pieBg};">
-                    <div class="gf-pie-hole">
-                      <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
-                      <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                  <div class="gf-subsection" style="display:flex; flex-direction:column; align-items:center;">
+                    <div class="gf-subsection-title" style="align-self:flex-start;">Vote Distribution // Pie Chart</div>
+                    <div class="gf-pie" style="background:${pieBg};">
+                      <div class="gf-pie-hole">
+                        <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
+                        <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    ${rankings.map((r, idx) => {
-                      const col = GF_PALETTE[idx % GF_PALETTE.length];
-                      const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
-                      return `
-                        <div class="gf-rank-row">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.82rem;">
-                            <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
-                              <span style="font-family:var(--font-mono); font-weight:700; font-size:0.72rem; color:${rankColor};">#${r.rank}</span>
-                              <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
-                              ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:26px; height:26px; object-fit:cover; border-radius:2px;" />` : ""}
-                              <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
+                  <div class="gf-subsection">
+                    <div class="gf-subsection-title">Option Rankings (${rankings.length} Option${rankings.length === 1 ? '' : 's'})</div>
+                    <div class="gf-rankings-scroll">
+                      ${rankings.map((r, idx) => {
+                        const col = GF_PALETTE[idx % GF_PALETTE.length];
+                        const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
+                        return `
+                          <div class="gf-rank-row">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.82rem;">
+                              <div style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
+                                <span style="font-family:var(--font-mono); font-weight:700; font-size:0.72rem; color:${rankColor};">#${r.rank}</span>
+                                <span style="width:10px; height:10px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
+                                ${r.image ? `<img src="${sanitizeUrl(r.image)}" style="width:26px; height:26px; object-fit:cover; border-radius:2px;" />` : ""}
+                                <span style="color:#fff; font-weight:${r.rank === 1 && r.count > 0 ? '700' : '500'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.option)}</span>
+                              </div>
+                              <span style="font-family:var(--font-mono); font-size:0.74rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
                             </div>
-                            <span style="font-family:var(--font-mono); font-size:0.74rem; color:#fff; flex-shrink:0;">${r.count} (${r.percentage}%)</span>
+                            <div class="gf-rank-bar-bg">
+                              <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
+                            </div>
                           </div>
-                          <div class="gf-rank-bar-bg">
-                            <div class="gf-rank-bar-fill" style="width:${r.percentage}%; background:${col};"></div>
-                          </div>
-                        </div>
-                      `;
-                    }).join("") || `<div style="font-size:0.76rem; color:var(--text-muted);">No options defined yet.</div>`}
+                        `;
+                      }).join("") || `<div style="font-size:0.76rem; color:var(--text-muted);">No options defined yet.</div>`}
+                    </div>
                   </div>
                 </div>
               </div>
