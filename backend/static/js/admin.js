@@ -1577,19 +1577,179 @@
     const GF_PALETTE = ["#16ff8d", "#38bdf8", "#facc15", "#f472b6", "#a78bfa", "#fb923c", "#34d399", "#f87171"];
     const gformPanelCache = {};
 
-    function buildConicGradientCss(rankings) {
-      const total = rankings.reduce((acc, r) => acc + (r.count || 0), 0);
-      if (!total) return "conic-gradient(rgba(255,255,255,0.08) 0deg 360deg)";
-      let deg = 0;
-      const slices = rankings.map((r, idx) => {
-        const span = ((r.count || 0) / total) * 360;
-        const start = deg.toFixed(2);
-        deg += span;
-        const end = deg.toFixed(2);
-        const col = GF_PALETTE[idx % GF_PALETTE.length];
-        return `${col} ${start}deg ${end}deg`;
-      });
-      return `conic-gradient(${slices.join(", ")})`;
+    function getGfSliceColor(idx) {
+      if (idx < GF_PALETTE.length) return GF_PALETTE[idx];
+      const hue = Math.round((idx * 137.508) % 360);
+      return `hsl(${hue}, 82%, 58%)`;
+    }
+
+    function buildInteractivePieHtml(rankings, totalVotes) {
+      const total = Number(totalVotes) || rankings.reduce((acc, r) => acc + (r.count || 0), 0);
+      const nonZero = rankings
+        .map((r, origIdx) => ({ r, origIdx }))
+        .filter(item => (item.r.count || 0) > 0);
+
+      let slicesSvg = "";
+      if (!total || nonZero.length === 0) {
+        slicesSvg = `<circle cx="110" cy="110" r="72" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="34" />`;
+      } else if (nonZero.length === 1) {
+        const { r, origIdx } = nonZero[0];
+        const col = getGfSliceColor(origIdx);
+        const pct = r.percentage !== undefined ? r.percentage : 100;
+        slicesSvg = `
+          <circle
+            cx="110" cy="110" r="72"
+            fill="none" stroke="${col}" stroke-width="34"
+            class="gf-pie-slice"
+            data-rank="${r.rank || 1}"
+            data-label="${escapeHtml(r.option)}"
+            data-count="${r.count || 0}"
+            data-pct="${pct}"
+            data-color="${col}"
+            onmouseenter="showGfPieTooltip(event, this)"
+            onmousemove="moveGfPieTooltip(event, this)"
+            onmouseleave="hideGfPieTooltip(this)"
+          >
+            <title>#${r.rank || 1} ${escapeHtml(r.option)}: ${r.count || 0} (${pct}%)</title>
+          </circle>
+        `;
+      } else {
+        const cx = 110;
+        const cy = 110;
+        const rOuter = 89;
+        const rInner = 55;
+        let angle = -Math.PI / 2;
+        slicesSvg = nonZero.map(({ r, origIdx }, sliceIdx) => {
+          const share = (r.count || 0) / total;
+          const sweep = sliceIdx === nonZero.length - 1
+            ? (-Math.PI / 2 + Math.PI * 2) - angle
+            : share * Math.PI * 2;
+          const endAngle = angle + sweep;
+          const x1o = cx + rOuter * Math.cos(angle);
+          const y1o = cy + rOuter * Math.sin(angle);
+          const x2o = cx + rOuter * Math.cos(endAngle);
+          const y2o = cy + rOuter * Math.sin(endAngle);
+          const x2i = cx + rInner * Math.cos(endAngle);
+          const y2i = cy + rInner * Math.sin(endAngle);
+          const x1i = cx + rInner * Math.cos(angle);
+          const y1i = cy + rInner * Math.sin(angle);
+          const largeArc = sweep > Math.PI ? 1 : 0;
+          const dPath = [
+            `M ${x1o.toFixed(2)} ${y1o.toFixed(2)}`,
+            `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2o.toFixed(2)} ${y2o.toFixed(2)}`,
+            `L ${x2i.toFixed(2)} ${y2i.toFixed(2)}`,
+            `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x1i.toFixed(2)} ${y1i.toFixed(2)}`,
+            "Z",
+          ].join(" ");
+          angle = endAngle;
+          const col = getGfSliceColor(origIdx);
+          const pct = r.percentage !== undefined ? r.percentage : ((share * 100).toFixed(1));
+          return `
+            <path
+              d="${dPath}"
+              fill="${col}"
+              stroke="#0b131b"
+              stroke-width="1.2"
+              class="gf-pie-slice"
+              data-rank="${r.rank || (origIdx + 1)}"
+              data-label="${escapeHtml(r.option)}"
+              data-count="${r.count || 0}"
+              data-pct="${pct}"
+              data-color="${col}"
+              onmouseenter="showGfPieTooltip(event, this)"
+              onmousemove="moveGfPieTooltip(event, this)"
+              onmouseleave="hideGfPieTooltip(this)"
+            >
+              <title>#${r.rank || (origIdx + 1)} ${escapeHtml(r.option)}: ${r.count || 0} (${pct}%)</title>
+            </path>
+          `;
+        }).join("");
+      }
+
+      return `
+        <div class="gf-pie-wrap" data-total-votes="${total}">
+          <div class="gf-pie-stage">
+            <svg viewBox="0 0 220 220" class="gf-pie-svg" role="img" aria-label="Vote distribution pie chart">
+              ${slicesSvg}
+            </svg>
+            <div class="gf-pie-hole">
+              <span class="gf-pie-hole-val" style="font-size:1.25rem; font-weight:700; color:#fff;">${total}</span>
+              <span class="gf-pie-hole-lbl" style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
+            </div>
+          </div>
+          <div class="gf-pie-tooltip" hidden></div>
+        </div>
+      `;
+    }
+
+    function positionGfPieTooltip(evt, wrap, tooltip) {
+      if (!wrap || !tooltip || !evt) return;
+      const rect = wrap.getBoundingClientRect();
+      const rawX = (evt.clientX || 0) - rect.left + 12;
+      const rawY = (evt.clientY || 0) - rect.top - 14;
+      const maxX = Math.max(8, wrap.clientWidth - tooltip.offsetWidth - 8);
+      const maxY = Math.max(8, wrap.clientHeight - tooltip.offsetHeight - 8);
+      tooltip.style.left = `${Math.max(8, Math.min(maxX, rawX))}px`;
+      tooltip.style.top = `${Math.max(4, Math.min(maxY, rawY))}px`;
+    }
+
+    function showGfPieTooltip(evt, sliceEl) {
+      const svg = sliceEl.closest(".gf-pie-svg");
+      const wrap = sliceEl.closest(".gf-pie-wrap");
+      if (!wrap) return;
+      if (svg) {
+        svg.classList.add("is-hovering");
+        svg.querySelectorAll(".gf-pie-slice.is-active").forEach(el => el.classList.remove("is-active"));
+        sliceEl.classList.add("is-active");
+      }
+      const rank = sliceEl.getAttribute("data-rank") || "";
+      const label = sliceEl.getAttribute("data-label") || "";
+      const count = sliceEl.getAttribute("data-count") || "0";
+      const pct = sliceEl.getAttribute("data-pct") || "0";
+      const col = sliceEl.getAttribute("data-color") || "var(--valo-green)";
+
+      const holeVal = wrap.querySelector(".gf-pie-hole-val");
+      const holeLbl = wrap.querySelector(".gf-pie-hole-lbl");
+      if (holeVal) holeVal.textContent = count;
+      if (holeLbl) holeLbl.textContent = `${pct}%`;
+
+      const tooltip = wrap.querySelector(".gf-pie-tooltip");
+      if (tooltip) {
+        tooltip.innerHTML = `
+          <div style="display:flex; align-items:center; gap:0.4rem; margin-bottom:0.2rem;">
+            <span style="width:9px; height:9px; border-radius:2px; background:${col}; flex-shrink:0;"></span>
+            <strong style="color:${col};">#${escapeHtml(rank)}</strong>
+            <span style="color:#fff; font-weight:700;">${escapeHtml(label)}</span>
+          </div>
+          <div style="color:var(--text-muted);">${escapeHtml(count)} vote(s) &bull; ${escapeHtml(pct)}%</div>
+        `;
+        tooltip.hidden = false;
+        positionGfPieTooltip(evt, wrap, tooltip);
+      }
+    }
+
+    function moveGfPieTooltip(evt, sliceEl) {
+      const wrap = sliceEl.closest(".gf-pie-wrap");
+      const tooltip = wrap?.querySelector(".gf-pie-tooltip");
+      if (tooltip && !tooltip.hidden) {
+        positionGfPieTooltip(evt, wrap, tooltip);
+      }
+    }
+
+    function hideGfPieTooltip(sliceEl) {
+      const svg = sliceEl.closest(".gf-pie-svg");
+      const wrap = sliceEl.closest(".gf-pie-wrap");
+      if (svg) {
+        svg.classList.remove("is-hovering");
+        svg.querySelectorAll(".gf-pie-slice.is-active").forEach(el => el.classList.remove("is-active"));
+      }
+      if (!wrap) return;
+      const holeVal = wrap.querySelector(".gf-pie-hole-val");
+      const holeLbl = wrap.querySelector(".gf-pie-hole-lbl");
+      if (holeVal) holeVal.textContent = wrap.getAttribute("data-total-votes") || "0";
+      if (holeLbl) holeLbl.textContent = "Votes";
+      const tooltip = wrap.querySelector(".gf-pie-tooltip");
+      if (tooltip) tooltip.hidden = true;
     }
 
     function setGfPanelTab(boxId, tabName) {
@@ -1718,8 +1878,8 @@
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
               ${countries.map((c, idx) => `
-                <span style="padding:0.4rem 0.75rem; background:rgba(11,19,27,0.9); border:1px solid ${GF_PALETTE[idx % GF_PALETTE.length]}55; font-family:var(--font-mono); font-size:0.74rem; color:#fff;">
-                  <strong style="color:${GF_PALETTE[idx % GF_PALETTE.length]};">${escapeHtml(c.country)}</strong>: ${c.count}
+                <span style="padding:0.4rem 0.75rem; background:rgba(11,19,27,0.9); border:1px solid ${getGfSliceColor(idx)}; font-family:var(--font-mono); font-size:0.74rem; color:#fff; max-width:100%; white-space:normal; word-break:break-word;">
+                  <strong style="color:${getGfSliceColor(idx)};">${escapeHtml(c.country)}</strong>: ${c.count}
                 </span>
               `).join("")}
             </div>
@@ -1729,7 +1889,6 @@
         const cardsHtml = qStats.length ? qStats.map((q) => {
           if (q.isChoice) {
             const rankings = q.rankings || [];
-            const pieBg = buildConicGradientCss(rankings);
             return `
               <div class="gf-card">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.85rem; flex-wrap:wrap;">
@@ -1741,19 +1900,14 @@
                 </div>
                 <div class="gf-chart-layout">
                   <div class="gf-subsection" style="display:flex; flex-direction:column; align-items:center;">
-                    <div class="gf-subsection-title" style="align-self:flex-start;">Vote Distribution // Pie Chart</div>
-                    <div class="gf-pie" style="background:${pieBg};">
-                      <div class="gf-pie-hole">
-                        <span style="font-size:1.25rem; font-weight:700; color:#fff;">${q.totalVotes || 0}</span>
-                        <span style="font-size:0.6rem; color:var(--text-dim); text-transform:uppercase;">Votes</span>
-                      </div>
-                    </div>
+                    <div class="gf-subsection-title" style="align-self:flex-start;">Vote Distribution // Pie Chart (Hover for Details)</div>
+                    ${buildInteractivePieHtml(rankings, q.totalVotes || 0)}
                   </div>
                   <div class="gf-subsection">
                     <div class="gf-subsection-title">Option Rankings (${rankings.length} Option${rankings.length === 1 ? '' : 's'})</div>
                     <div class="gf-rankings-scroll">
                       ${rankings.map((r, idx) => {
-                        const col = GF_PALETTE[idx % GF_PALETTE.length];
+                        const col = getGfSliceColor(idx);
                         const rankColor = r.rank === 1 ? "#facc15" : (r.rank === 2 ? "#cbd5e1" : (r.rank === 3 ? "#fb923c" : "var(--text-muted)"));
                         return `
                           <div class="gf-rank-row">
@@ -1988,16 +2142,16 @@
               <div style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; color:var(--valo-green); text-transform:uppercase; margin-bottom:0.85rem;">
                 Responses Grouped by Country (${sortedCountryGroups.length} ${sortedCountryGroups.length === 1 ? "Country" : "Countries"} &bull; ${totalCount} Total)
               </div>
-              <ul style="list-style:none; margin:0; padding:0; display:grid; gap:0.9rem;">
+              <ul class="gf-country-list">
                 ${sortedCountryGroups.map(([countryName, entries], gIdx) => {
                   const pct = ((entries.length / totalCount) * 100).toFixed(1);
-                  const col = GF_PALETTE[gIdx % GF_PALETTE.length];
+                  const col = getGfSliceColor(gIdx);
                   return `
-                    <li style="padding:0.9rem 1rem; background:var(--valo-bg-deep); border:1px solid ${col}44; border-left:3px solid ${col};">
+                    <li class="gf-country-group" style="border-left:3px solid ${col};">
                       <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.4rem;">
-                        <div style="display:flex; align-items:center; gap:0.5rem;">
+                        <div style="display:flex; align-items:center; gap:0.5rem; min-width:0;">
                           <span style="width:10px; height:10px; background:${col}; flex-shrink:0;"></span>
-                          <span style="font-family:var(--font-display); font-size:0.96rem; font-weight:700; color:#fff;">${escapeHtml(countryName)}</span>
+                          <span style="font-family:var(--font-display); font-size:0.96rem; font-weight:700; color:#fff; word-break:break-word;">${escapeHtml(countryName)}</span>
                         </div>
                         <span style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:${col};">
                           ${entries.length} ${entries.length === 1 ? "response" : "responses"} (${pct}%)
@@ -2006,7 +2160,7 @@
                       <div class="gf-rank-bar-bg" style="margin-bottom:0.75rem;">
                         <div class="gf-rank-bar-fill" style="width:${pct}%; background:${col};"></div>
                       </div>
-                      <ul style="list-style:none; margin:0 0 0 0.45rem; padding:0 0 0 0.85rem; border-left:1px dashed rgba(255,255,255,0.2); display:grid; gap:0.45rem;">
+                      <ul class="gf-country-sublist">
                         ${entries.map(({ item, combinedIdx }) => {
                           const isLog = item._kind === "log";
                           const previewEntries = isLog
@@ -2016,12 +2170,12 @@
                                 .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
                                 .join(" • ");
                           return `
-                            <li style="padding:0.55rem 0.75rem; background:rgba(15,25,35,0.75); border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-                              <div style="min-width:0; flex:1;">
-                                <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--valo-green);">
+                            <li class="gf-country-row">
+                              <div style="min-width:0; flex:1 1 220px;">
+                                <div class="gf-country-row-meta">
                                   Response #${combinedIdx + 1} &bull; ${escapeHtml(item.submittedAt || "")} &bull; IP: ${escapeHtml(item.ip || "unknown")}
                                 </div>
-                                <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted); margin-top:0.18rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                <div class="gf-country-row-preview">
                                   ${escapeHtml(previewEntries || "Submitted")}
                                 </div>
                               </div>

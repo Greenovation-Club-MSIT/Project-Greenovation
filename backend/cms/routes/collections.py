@@ -522,7 +522,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         if end_ts not in (None, ""):
             end_sec = float(end_ts) / 1000.0 if float(end_ts) > 10_000_000_000 else float(end_ts)
             is_ended = time.time() > end_sec
-        subs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+        subs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", -1))
     else:
         cfg_data = (read_collection_for_request("site_config") if use_live_request else read_data_file("site_config.json")) or {}
         rec = cfg_data.get("recruitment") or {}
@@ -533,9 +533,9 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         results_published = show_results_after_end
         has_sheet = bool(_get_form_destination("recruitment") or str(rec.get("sheetUrl") or rec.get("submitUrl") or "").strip())
         is_ended = not bool(rec.get("isOpen", False))
-        subs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+        subs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1))
 
-    logs = list(submission_logs_col.find({"scope": clean_scope}, {"_id": 0}).sort("submittedAt", -1).limit(500))
+    logs = list(submission_logs_col.find({"scope": clean_scope}, {"_id": 0}).sort("submittedAt", -1))
     tallies = list(poll_tallies_col.find({"scope": clean_scope}, {"_id": 0}))
 
     choice_counts: dict[str, dict[str, int]] = {}
@@ -1006,8 +1006,8 @@ def manage_event_submissions(event_id: str, sub_id: str | None = None):
             return error_response(404, "Submission not found")
         return json_response(200, {"message": "Submission deleted"})
 
-    docs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", -1).limit(200))
-    logs = list(submission_logs_col.find({"scope": f"events:{event_id}"}, {"_id": 0}).sort("submittedAt", -1).limit(200))
+    docs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", -1))
+    logs = list(submission_logs_col.find({"scope": f"events:{event_id}"}, {"_id": 0}).sort("submittedAt", -1))
     return json_response(200, {"submissions": docs, "telemetryLogs": logs, "total": len(docs) + len(logs)})
 
 
@@ -1026,8 +1026,8 @@ def manage_recruitment_submissions(sub_id: str | None = None):
             return error_response(404, "Submission not found")
         return json_response(200, {"message": "Submission deleted"})
 
-    docs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1).limit(200))
-    logs = list(submission_logs_col.find({"scope": "recruitment"}, {"_id": 0}).sort("submittedAt", -1).limit(200))
+    docs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1))
+    logs = list(submission_logs_col.find({"scope": "recruitment"}, {"_id": 0}).sort("submittedAt", -1))
     return json_response(200, {"submissions": docs, "telemetryLogs": logs, "total": len(docs) + len(logs)})
 
 
