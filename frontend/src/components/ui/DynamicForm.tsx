@@ -698,9 +698,6 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       <form onSubmit={handleSubmit}>
         {showHeader && (heading || notice) && (
           <div className="mb-8 pb-5 border-b border-white/10">
-            <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-valo-green mb-1">
-              // INTAKE PROTOCOL ACTIVE
-            </div>
             {heading && (
               <h3 className="text-2xl md:text-3xl font-display font-bold uppercase tracking-wider text-white">
                 {heading}

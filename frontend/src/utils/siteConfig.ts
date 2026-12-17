@@ -43,7 +43,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     applyLink: '',
   },
   contact: {
-    email: 'greeninnovationclubmsit@gmail.com',
+    email: 'greenovationclub@msit.edu.in',
     location:
       'Meghnad Saha Institute of Technology\nBehind Urbana Complex Near,\nRuby General Hospital,\nAnandapur Rd, Uchhepota,\nKolkata, West Bengal 700150',
     linkedin: 'https://www.linkedin.com/company/greenovation-club-meghnad-saha-institute-of-technology/',
