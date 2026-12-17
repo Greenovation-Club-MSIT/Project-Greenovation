@@ -1234,7 +1234,39 @@
         : `Zero-credentials Google Sheets: in your Sheet open <strong>Extensions &rarr; Apps Script</strong>, <button type="button" class="btn-sm btn-edit btn-readonly-copy" style="padding:0.15rem 0.5rem; font-size:0.62rem;" onclick="copyAppsScriptCode()">Copy Apps Script</button>, Deploy as Web App (<strong>Anyone</strong>), and paste the <code>script.google.com/macros/s/.../exec</code> URL above. Leave blank for MongoDB.`;
     }
 
-    function uploadBuilderImage(e, scope, idx, optionKey = null) {
+    function resolveBuilderOptionKey(item, optionRef) {
+      if (typeof optionRef === "number") {
+        return Array.isArray(item?.options) && optionRef >= 0 && optionRef < item.options.length
+          ? item.options[optionRef]
+          : null;
+      }
+      return optionRef;
+    }
+
+    function normalizeFormFieldsForSave(fields) {
+      return (Array.isArray(fields) ? fields : []).map(field => {
+        const next = { ...field };
+        if (Array.isArray(field.options)) {
+          const rawImages = field.optionImages && typeof field.optionImages === "object" ? field.optionImages : {};
+          const cleanOptions = [];
+          const cleanImages = {};
+          field.options.forEach(rawOpt => {
+            const cleanOpt = String(rawOpt || "").trim();
+            if (!cleanOpt) return;
+            cleanOptions.push(cleanOpt);
+            const imgUrl = rawImages[cleanOpt] || rawImages[rawOpt] || "";
+            if (imgUrl) cleanImages[cleanOpt] = imgUrl;
+          });
+          next.options = cleanOptions;
+          if (field.optionImages !== undefined || Object.keys(cleanImages).length > 0) {
+            next.optionImages = cleanImages;
+          }
+        }
+        return next;
+      });
+    }
+
+    function uploadBuilderImage(e, scope, idx, optionRef = null) {
       const file = e.target.files[0];
       if (!file) return;
       if (isConsoleBusy()) { showToast("Operation in progress. Please wait..."); e.target.value = ""; return; }
@@ -1245,7 +1277,8 @@
             const res = await apiRequest("/api/upload", "POST", { filename: file.name, data: reader.result, target: "forms" });
             const item = formBuilders[scope]?.[idx];
             if (item) {
-              if (optionKey !== null) {
+              const optionKey = resolveBuilderOptionKey(item, optionRef);
+              if (optionKey !== null && optionKey !== undefined) {
                 item.optionImages = { ...(item.optionImages || {}), [optionKey]: res.url };
               } else {
                 item.image = res.url;
@@ -1263,10 +1296,11 @@
       reader.readAsDataURL(file);
     }
 
-    function clearBuilderImage(scope, idx, optionKey = null) {
+    function clearBuilderImage(scope, idx, optionRef = null) {
       const item = formBuilders[scope]?.[idx];
       if (!item) return;
-      if (optionKey !== null && item.optionImages) {
+      const optionKey = resolveBuilderOptionKey(item, optionRef);
+      if (optionKey !== null && optionKey !== undefined && item.optionImages) {
         delete item.optionImages[optionKey];
       } else {
         item.image = "";
@@ -1313,9 +1347,9 @@
                   <input class="form-control" style="flex:1; padding:0.42rem 0.6rem; font-size:0.8rem;" placeholder="Option ${oIdx + 1}" value="${escapeHtml(opt)}" oninput="updateBuilderOption('${scope}', ${idx}, ${oIdx}, this.value)" required />
                   ${supportsOptImgs ? `
                     ${optImg ? `<img src="${sanitizeUrl(optImg)}" style="width:28px; height:28px; object-fit:cover; border:1px solid rgba(22,255,141,0.4); flex-shrink:0;" />` : ''}
-                    <input type="file" id="${oInputId}" accept="image/*" style="display:none;" onchange="uploadBuilderImage(event, '${scope}', ${idx}, ${JSON.stringify(opt).replace(/"/g, '&quot;')})" />
+                    <input type="file" id="${oInputId}" accept="image/*" style="display:none;" onchange="uploadBuilderImage(event, '${scope}', ${idx}, ${oIdx})" />
                     <button type="button" class="btn-sm btn-edit" style="padding:0.28rem 0.5rem; font-size:0.62rem; flex-shrink:0;" onclick="document.getElementById('${oInputId}').click()">${optImg ? 'Img' : '+ Img'}</button>
-                    ${optImg ? `<button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.45rem; font-size:0.62rem; flex-shrink:0;" title="Remove image" onclick="clearBuilderImage('${scope}', ${idx}, ${JSON.stringify(opt).replace(/"/g, '&quot;')})">✕ Img</button>` : ''}
+                    ${optImg ? `<button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.45rem; font-size:0.62rem; flex-shrink:0;" title="Remove image" onclick="clearBuilderImage('${scope}', ${idx}, ${oIdx})">✕ Img</button>` : ''}
                   ` : ''}
                   <button type="button" class="btn-sm btn-delete" style="padding:0.28rem 0.5rem; font-size:0.68rem; flex-shrink:0;" title="Remove option" onclick="removeBuilderOption('${scope}', ${idx}, ${oIdx})">&times;</button>
                 </div>`;
@@ -1418,9 +1452,11 @@
       if (!item || !Array.isArray(item.options)) return;
       const oldVal = item.options[oIdx];
       item.options[oIdx] = val;
-      if (item.optionImages && oldVal && oldVal !== val && item.optionImages[oldVal]) {
+      if (item.optionImages && oldVal !== undefined && oldVal !== null && oldVal !== val && Object.prototype.hasOwnProperty.call(item.optionImages, oldVal)) {
         item.optionImages[val] = item.optionImages[oldVal];
-        delete item.optionImages[oldVal];
+        if (!item.options.includes(oldVal)) {
+          delete item.optionImages[oldVal];
+        }
       }
     }
 
@@ -1428,7 +1464,7 @@
       const item = formBuilders[scope]?.[idx];
       if (!item || !Array.isArray(item.options)) return;
       const removed = item.options.splice(oIdx, 1)[0];
-      if (item.optionImages && removed) {
+      if (item.optionImages && removed !== undefined && !item.options.includes(removed)) {
         delete item.optionImages[removed];
       }
       renderFormBuilderList(scope);
@@ -2389,7 +2425,7 @@
           oneSubmissionPerIp: Boolean(document.getElementById("set-onePerIp")?.checked),
           blockVpn: Boolean(document.getElementById("set-blockVpn")?.checked),
           showResultsAfterEnd: Boolean(document.getElementById("set-showResultsAfterEnd")?.checked),
-          formFields: formBuilders.intake || []
+          formFields: normalizeFormFieldsForSave(formBuilders.intake || [])
         };
       } else if (section === "contact") {
         busyLabel = "DEPLOYING CONTACT DETAILS...";
@@ -2809,7 +2845,7 @@
           oneSubmissionPerIp: Boolean(document.getElementById("event-form-one-per-ip")?.checked),
           blockVpn: Boolean(document.getElementById("event-form-block-vpn")?.checked),
           resultsPublished: keepResultsPublished,
-          formFields: formBuilders.event || []
+          formFields: normalizeFormFieldsForSave(formBuilders.event || [])
         } : { heading: "", notice: "", registerButtonLabel: payload.registerButtonLabel, submitButtonLabel: "", sheetUrl: "", oneSubmissionPerIp: false, blockVpn: false, resultsPublished: false, formFields: [] };
       }
       if (targetCol === "magazines") {
