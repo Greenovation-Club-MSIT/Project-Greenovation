@@ -115,9 +115,6 @@ export const EventRegisterPage: React.FC = () => {
                 />
               </div>
               <div className="p-6 md:p-8 flex flex-col justify-center">
-                <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-valo-green mb-2">
-                  // MISSION REGISTRATION
-                </span>
                 <h2 className="text-2xl md:text-3xl font-display font-bold uppercase tracking-tight text-white mb-2">
                   {event.title}
                 </h2>
