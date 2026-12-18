@@ -212,11 +212,13 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
       setError('');
 
       try {
+        const tzName = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
         const telemetry = {
           webdriver: Boolean((navigator as unknown as { webdriver?: boolean }).webdriver),
           screenWidth: window.screen?.width || window.innerWidth || 0,
           screenHeight: window.screen?.height || window.innerHeight || 0,
           languagesCount: navigator.languages?.length || (navigator.language ? 1 : 0),
+          timezone: tzName,
         };
 
         const { res, apiBase: resolvedBase } = await smartApiFetch(
@@ -313,10 +315,11 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
     }, 9000);
 
     try {
+      const tzName = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
       const challengeOutcome = await smartApiFetch('/api/form-auth/challenge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope }),
+        body: JSON.stringify({ scope, timezone: tzName }),
         signal: ctrl.signal,
       });
       window.clearTimeout(timeoutId);

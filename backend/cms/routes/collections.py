@@ -767,7 +767,7 @@ def _execute_protected_submission(
         return json_response(401, {"error": session_err, "code": "AUTH_REQUIRED", "status": 401})
 
     if block_vpn:
-        vpn_info = check_vpn_or_proxy(client_ip, request.headers)
+        vpn_info = check_vpn_or_proxy(client_ip, request.headers, str(body.get("timezone") or "").strip())
         if vpn_info.get("isVpn"):
             return json_response(
                 403,

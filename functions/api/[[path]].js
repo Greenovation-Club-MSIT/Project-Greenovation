@@ -16,6 +16,7 @@ const KNOWN_VPN_PROVIDERS = [
   "nordvpn",
   "protonvpn",
   "proton vpn",
+  "proton ag",
   "surfshark",
   "expressvpn",
   "cyberghost",
@@ -33,7 +34,56 @@ const KNOWN_VPN_PROVIDERS = [
   "azirevpn",
   "ivpn",
   "cloudflare warp",
+  "datacamp",
+  "datapacket",
+  "cdnext",
+  "m247",
+  "packethub",
+  "tefincom",
+  "31173 services",
+  "nforce",
+  "worldstream",
+  "tzulo",
+  "clouvider",
+  "serverius",
+  "hostroyale",
+  "gsl networks",
+  "privax",
+  "psiphon",
+  "zenmate",
+  "ultrasurf",
+  "hotspot shield",
+  "anchorfree",
+  "kape technologies",
+  "adguard",
+  "surfeasy",
 ];
+
+// Commercial VPN exit/backbone ASNs that do not originate residential or mobile ISP eyeball traffic
+const KNOWN_VPN_ASNS = new Set([
+  "209103", // Proton AG
+  "62371",  // Proton AG
+  "212238", // Datacamp Limited (Proton/Nord/Surfshark exits)
+  "60068",  // Datacamp Limited / CDN77
+  "9009",   // M247 Europe (Proton/Nord/Surfshark/PIA/CyberGhost)
+  "136787", // TEFINCOM (NordVPN)
+  "147049", // PacketHub (NordVPN)
+  "43350",  // NForce Entertainment B.V. (ProtonVPN NL)
+  "49981",  // WorldStream B.V. (NL VPN exits)
+  "11878",  // Tzulo (VPN exits)
+  "39351",  // 31173 Services AB (Mullvad)
+  "203020", // HostRoyale
+  "62240",  // Clouvider
+  "50673",  // Serverius (NL VPN exits)
+  "137409", // GSL Networks
+  "60781",  // Leaseweb Netherlands
+  "28753",  // Leaseweb Deutschland
+  "206092", // Privax / HMA
+  "209854", // CyberGhost
+  "202422", // VPN transit
+  "210247", // VPN transit
+  "54104",  // SurfEasy / Opera VPN
+]);
 
 const BENIGN_PROXYCHECK_TYPES = new Set([
   "hosting",
@@ -204,18 +254,77 @@ function isPublicEdgeIp(ip) {
   return true;
 }
 
-async function checkEdgeVpn(request, clientIp) {
+function extractAsnNumber(val) {
+  const m = String(val || "").match(/\b(?:AS)?(\d{2,7})\b/i);
+  return m ? m[1] : "";
+}
+
+function getIanaOffsetMinutes(tzName) {
+  if (!tzName || typeof tzName !== "string") return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: tzName.trim(),
+      timeZoneName: "shortOffset",
+    }).formatToParts(new Date());
+    const tzPart = parts.find((p) => p.type === "timeZoneName")?.value || "";
+    if (tzPart === "GMT" || tzPart === "UTC") return 0;
+    const m = tzPart.match(/^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?$/);
+    if (!m) return null;
+    const sign = m[1] === "-" ? -1 : 1;
+    return sign * (parseInt(m[2], 10) * 60 + parseInt(m[3] || "0", 10));
+  } catch {
+    return null;
+  }
+}
+
+const CLOUD_RELAY_SAFE_RE = /\b(apple|icloud|akamai|fastly|cloudflare)\b/i;
+
+function applyEdgeTimezoneRule(rep, request, browserTimezone) {
+  if (rep.isVpn) return { isVpn: true, reason: rep.reason || "VPN/Proxy detected" };
+  const orgText = `${rep.provider || ""} ${request.cf?.asOrganization || ""}`.trim();
+  if (orgText && CLOUD_RELAY_SAFE_RE.test(orgText)) {
+    return { isVpn: false, reason: "" };
+  }
+  const isHosting = Boolean(rep.isHosting);
+  const isMobile = Boolean(rep.isMobile);
+  const browserTz = String(browserTimezone || "").trim();
+  const ipTz = String(rep.ipTimezone || request.cf?.timezone || "").trim();
+  if (isHosting && !isMobile && browserTz && ipTz) {
+    const bOff = getIanaOffsetMinutes(browserTz);
+    const iOff = getIanaOffsetMinutes(ipTz);
+    if (bOff !== null && iOff !== null) {
+      const rawDiff = Math.abs(bOff - iOff);
+      const diff = Math.min(rawDiff, 1440 - rawDiff);
+      if (diff >= 120) {
+        return {
+          isVpn: true,
+          reason: `Datacenter/VPN network mismatch (browser ${browserTz} vs IP ${ipTz})`,
+        };
+      }
+    }
+  }
+  return { isVpn: false, reason: "" };
+}
+
+async function checkEdgeVpn(request, env, clientIp, browserTimezone = "") {
   for (const h of SUSPICIOUS_PROXY_HEADERS) {
     if (request.headers.get(h)) {
       return { isVpn: true, reason: `Proxy header detected (${h})` };
     }
   }
-  const asOrg = String(request.cf?.asOrganization || "").toLowerCase();
-  const asn = String(request.cf?.asn || "");
-  if (asOrg) {
-    const kw = KNOWN_VPN_PROVIDERS.find((k) => asOrg.includes(k));
+  if (String(request.cf?.country || "").toUpperCase() === "T1") {
+    return { isVpn: true, reason: "Tor exit node detected (CF T1)" };
+  }
+  const cfAsOrg = String(request.cf?.asOrganization || "");
+  const cfAsOrgLower = cfAsOrg.toLowerCase();
+  const cfAsnNum = extractAsnNumber(request.cf?.asn);
+  if (cfAsnNum && KNOWN_VPN_ASNS.has(cfAsnNum)) {
+    return { isVpn: true, reason: `VPN/datacenter exit ASN detected (AS${cfAsnNum}${cfAsOrg ? ` ${cfAsOrg}` : ""})` };
+  }
+  if (cfAsOrgLower) {
+    const kw = KNOWN_VPN_PROVIDERS.find((k) => cfAsOrgLower.includes(k));
     if (kw) {
-      return { isVpn: true, reason: `VPN provider network detected (${request.cf.asOrganization || asn})` };
+      return { isVpn: true, reason: `VPN provider network detected (${cfAsOrg || cfAsnNum})` };
     }
   }
 
@@ -223,51 +332,134 @@ async function checkEdgeVpn(request, clientIp) {
     return { isVpn: false, reason: "" };
   }
 
-  const cacheKey = `vpn_v2/${encodeURIComponent(clientIp)}`;
+  const cacheKey = `vpn_v3/${encodeURIComponent(clientIp)}`;
   const cached = await cacheGetJson(cacheKey);
   if (cached && typeof cached.isVpn === "boolean") {
-    return cached;
+    return applyEdgeTimezoneRule(cached, request, browserTimezone);
   }
 
   let isVpn = false;
+  let isHosting = false;
+  let isMobile = false;
+  let providerName = String(request.cf?.asOrganization || "");
+  let ipTimezone = String(request.cf?.timezone || "");
   const reasons = [];
   let resolved = false;
 
-  try {
-    const pcRes = await fetch(`https://proxycheck.io/v2/${encodeURIComponent(clientIp)}?vpn=1&asn=1`, {
+  const pcKey = String(env?.PROXYCHECK_API_KEY || "").trim();
+  const pcUrl = `https://proxycheck.io/v2/${encodeURIComponent(clientIp)}?vpn=1&asn=1${pcKey ? `&key=${encodeURIComponent(pcKey)}` : ""}`;
+  const ipApiUrl = `http://ip-api.com/json/${encodeURIComponent(clientIp)}?fields=status,countryCode,timezone,isp,org,as,asname,mobile,proxy,hosting`;
+
+  const [pcSettled, ipApiSettled] = await Promise.allSettled([
+    fetch(pcUrl, {
       headers: { "User-Agent": "GreenovationSecurityGuard/1.0" },
-      signal: AbortSignal.timeout(2500),
-    });
-    if (pcRes.ok) {
-      const pcData = await pcRes.json();
-      const entry = pcData?.[clientIp];
-      if (entry && typeof entry === "object") {
-        resolved = true;
-        const pcType = String(entry.type || "").trim();
-        const pcTypeLower = pcType.toLowerCase();
-        const opName = entry.operator?.name ? ` (${entry.operator.name})` : "";
-        if (String(entry.proxy || "").toLowerCase() === "yes" && (!BENIGN_PROXYCHECK_TYPES.has(pcTypeLower) || Boolean(opName))) {
+      signal: AbortSignal.timeout(2200),
+    }).then((r) => (r.ok ? r.json() : null)),
+    fetch(ipApiUrl, {
+      headers: { "User-Agent": "GreenovationSecurityGuard/1.0" },
+      signal: AbortSignal.timeout(2200),
+    }).then((r) => (r.ok ? r.json() : null)),
+  ]);
+
+  const pcData = pcSettled.status === "fulfilled" ? pcSettled.value : null;
+  if (pcData && (pcData.status === "ok" || pcData.status === "warning")) {
+    const entry = pcData[clientIp];
+    if (entry && typeof entry === "object") {
+      resolved = true;
+      providerName = providerName || String(entry.provider || entry.organisation || "");
+      if (entry.timezone && !ipTimezone) ipTimezone = String(entry.timezone);
+      const pcType = String(entry.type || "").trim();
+      const pcTypeLower = pcType.toLowerCase();
+      const opName = entry.operator?.name ? ` (${entry.operator.name})` : "";
+      if (String(entry.proxy || "").toLowerCase() === "yes") {
+        if (!BENIGN_PROXYCHECK_TYPES.has(pcTypeLower) || Boolean(opName)) {
           isVpn = true;
           reasons.push(`${pcType || "VPN/Proxy"} detected${opName}`);
-        } else {
-          const text = `${entry.provider || ""} ${entry.organisation || ""}`.toLowerCase();
-          const kw = KNOWN_VPN_PROVIDERS.find((k) => text.includes(k));
-          if (kw) {
+        } else if (pcTypeLower === "hosting") {
+          isHosting = true;
+        }
+      }
+      const pcAsn = extractAsnNumber(entry.asn);
+      if (pcAsn && KNOWN_VPN_ASNS.has(pcAsn) && !isVpn) {
+        isVpn = true;
+        reasons.push(`VPN exit ASN (AS${pcAsn})`);
+      }
+      const text = `${entry.provider || ""} ${entry.organisation || ""} ${entry.operator?.name || ""}`.toLowerCase();
+      const kw = KNOWN_VPN_PROVIDERS.find((k) => text.includes(k));
+      if (kw && !isVpn) {
+        isVpn = true;
+        reasons.push(`VPN provider network (${kw})`);
+      }
+    }
+  }
+
+  const ipApiData = ipApiSettled.status === "fulfilled" ? ipApiSettled.value : null;
+  if (ipApiData && ipApiData.status === "success") {
+    resolved = true;
+    providerName = providerName || String(ipApiData.isp || ipApiData.org || "");
+    if (ipApiData.timezone) ipTimezone = String(ipApiData.timezone);
+    if (ipApiData.hosting) isHosting = true;
+    if (ipApiData.mobile) isMobile = true;
+    if (ipApiData.proxy) {
+      isVpn = true;
+      reasons.push(`Proxy/VPN flagged (${ipApiData.isp || ipApiData.org || "anonymous proxy"})`);
+    }
+    const apiAsn = extractAsnNumber(ipApiData.as);
+    if (apiAsn && KNOWN_VPN_ASNS.has(apiAsn) && !isVpn) {
+      isVpn = true;
+      reasons.push(`VPN exit ASN (AS${apiAsn})`);
+    }
+    const apiText = `${ipApiData.isp || ""} ${ipApiData.org || ""} ${ipApiData.as || ""} ${ipApiData.asname || ""}`.toLowerCase();
+    const kw = KNOWN_VPN_PROVIDERS.find((k) => apiText.includes(k));
+    if (kw && !isVpn) {
+      isVpn = true;
+      reasons.push(`Known VPN provider ASN (${kw})`);
+    }
+  }
+
+  // Fallback HTTPS lookup only when both primary providers failed or rate-limited
+  if (!resolved) {
+    try {
+      const iwRes = await fetch(`https://ipwho.is/${encodeURIComponent(clientIp)}`, {
+        headers: { "User-Agent": "GreenovationSecurityGuard/1.0" },
+        signal: AbortSignal.timeout(2200),
+      });
+      if (iwRes.ok) {
+        const iwData = await iwRes.json();
+        if (iwData && iwData.success !== false) {
+          resolved = true;
+          if (iwData.timezone?.id) ipTimezone = String(iwData.timezone.id);
+          const conn = iwData.connection || {};
+          const iwAsn = extractAsnNumber(conn.asn);
+          if (iwAsn && KNOWN_VPN_ASNS.has(iwAsn)) {
             isVpn = true;
-            reasons.push(`VPN provider network (${kw})`);
+            reasons.push(`VPN exit ASN (AS${iwAsn})`);
+          }
+          const iwText = `${conn.org || ""} ${conn.isp || ""} ${conn.domain || ""}`.toLowerCase();
+          const kw = KNOWN_VPN_PROVIDERS.find((k) => iwText.includes(k));
+          if (kw && !isVpn) {
+            isVpn = true;
+            reasons.push(`Known VPN network (${kw})`);
           }
         }
       }
+    } catch {
+      // Continue gracefully
     }
-  } catch {
-    // Continue gracefully
   }
 
-  const result = { isVpn, reason: reasons.join("; ") };
+  const rep = {
+    isVpn,
+    reason: reasons.join("; "),
+    provider: providerName,
+    isHosting,
+    isMobile,
+    ipTimezone,
+  };
   if (resolved) {
-    await cachePutJson(cacheKey, result, 3600);
+    await cachePutJson(cacheKey, rep, 3600);
   }
-  return result;
+  return applyEdgeTimezoneRule(rep, request, browserTimezone);
 }
 
 async function readEdgeFormPolicy(env, url, scope) {
@@ -412,6 +604,7 @@ async function buildProxyHeaders(request, env, clientIp) {
   if (request.cf?.asOrganization) proxyHeaders.set("X-CF-ASOrg", String(request.cf.asOrganization));
   if (request.cf?.city && !proxyHeaders.has("CF-IPCity")) proxyHeaders.set("CF-IPCity", String(request.cf.city));
   if (request.cf?.country && !proxyHeaders.has("CF-IPCountry")) proxyHeaders.set("CF-IPCountry", String(request.cf.country));
+  if (request.cf?.timezone && !proxyHeaders.has("X-CF-Timezone")) proxyHeaders.set("X-CF-Timezone", String(request.cf.timezone));
 
   const hmacKey = String(env.TURNSTILE_SECRET_KEY || "").trim();
   if (clientIp && clientIp !== "unknown" && hmacKey) {
@@ -651,7 +844,7 @@ export async function onRequest(context) {
         let vpnBlocked = false;
         let vpnReason = "";
         if (policy.blockVpn) {
-          const vpn = await checkEdgeVpn(request, clientIp);
+          const vpn = await checkEdgeVpn(request, env, clientIp, (url.searchParams.get("tz") || "").trim());
           vpnBlocked = vpn.isVpn;
           vpnReason = vpn.reason;
         }
@@ -707,7 +900,7 @@ export async function onRequest(context) {
       }
 
       if (policy.blockVpn) {
-        const vpn = await checkEdgeVpn(request, clientIp);
+        const vpn = await checkEdgeVpn(request, env, clientIp, String(body?.timezone || body?.telemetry?.timezone || "").trim());
         if (vpn.isVpn) {
           return jsonRes(
             403,
@@ -823,7 +1016,7 @@ export async function onRequest(context) {
         if (!policy.isOpen) return jsonRes(403, { error: "This form is currently closed.", status: 403 }, { "X-Edge-Handled": "1" });
       }
       if (policy.blockVpn) {
-        const vpn = await checkEdgeVpn(request, clientIp);
+        const vpn = await checkEdgeVpn(request, env, clientIp, String(body?.timezone || telemetry?.timezone || "").trim());
         if (vpn.isVpn) {
           return jsonRes(
             403,
@@ -1018,7 +1211,7 @@ export async function onRequest(context) {
           return jsonRes(403, { error: "This form is currently closed.", status: 403 }, { "X-Edge-Handled": "1" });
         }
         if (policy.blockVpn) {
-          const vpn = await checkEdgeVpn(request, clientIp);
+          const vpn = await checkEdgeVpn(request, env, clientIp, String(body?.timezone || "").trim());
           if (vpn.isVpn) {
             return jsonRes(
               403,

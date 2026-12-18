@@ -63,7 +63,7 @@ def form_auth_status():
         vpn_blocked = False
         vpn_reason = ""
         if policy.get("blockVpn"):
-            vpn_res = check_vpn_or_proxy(client_ip, request.headers)
+            vpn_res = check_vpn_or_proxy(client_ip, request.headers, str(request.args.get("tz") or "").strip())
             vpn_blocked = bool(vpn_res.get("isVpn"))
             vpn_reason = str(vpn_res.get("reason") or "")
         scope_state = {
@@ -117,7 +117,8 @@ def form_auth_challenge():
             return error_response(403, "This form is currently closed.")
 
     if policy.get("blockVpn"):
-        vpn_res = check_vpn_or_proxy(client_ip, request.headers)
+        browser_tz = str(body.get("timezone") or (body.get("telemetry") or {}).get("timezone") or "").strip()
+        vpn_res = check_vpn_or_proxy(client_ip, request.headers, browser_tz)
         if vpn_res.get("isVpn"):
             return json_response(
                 403,
@@ -195,8 +196,9 @@ def form_auth_verify():
 
     if policy.get("blockVpn"):
         headers_snapshot = dict(request.headers)
+        browser_tz = str(body.get("timezone") or (body.get("telemetry") or {}).get("timezone") or "").strip()
         with ThreadPoolExecutor(max_workers=2) as pool:
-            vpn_fut = pool.submit(check_vpn_or_proxy, client_ip, headers_snapshot)
+            vpn_fut = pool.submit(check_vpn_or_proxy, client_ip, headers_snapshot, browser_tz)
             verify_fut = pool.submit(verify_form_challenge, **verify_kwargs)
             vpn_res = vpn_fut.result()
             if vpn_res.get("isVpn"):
