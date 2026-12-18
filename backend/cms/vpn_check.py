@@ -1,12 +1,14 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone as dt_timezone
 import ipaddress
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from flask import current_app, has_app_context
 
@@ -23,7 +25,7 @@ _TOR_CACHE_TTL_SEC = 6 * 60 * 60
 _MEM_IP_CACHE_TTL_SEC = 5 * 60
 _DB_IP_CACHE_TTL_SEC = 60 * 60
 _LOCAL_OUTBOUND_TTL_SEC = 10
-_VPN_POLICY_VERSION = 2
+_VPN_POLICY_VERSION = 3
 
 _SUSPICIOUS_PROXY_HEADERS = (
     "X-Anonymizer",
@@ -35,6 +37,7 @@ _KNOWN_VPN_PROVIDERS = (
     "nordvpn",
     "protonvpn",
     "proton vpn",
+    "proton ag",
     "surfshark",
     "expressvpn",
     "cyberghost",
@@ -52,7 +55,55 @@ _KNOWN_VPN_PROVIDERS = (
     "azirevpn",
     "ivpn",
     "cloudflare warp",
+    "datacamp",
+    "datapacket",
+    "cdnext",
+    "m247",
+    "packethub",
+    "tefincom",
+    "31173 services",
+    "nforce",
+    "worldstream",
+    "tzulo",
+    "clouvider",
+    "serverius",
+    "hostroyale",
+    "gsl networks",
+    "privax",
+    "psiphon",
+    "zenmate",
+    "ultrasurf",
+    "hotspot shield",
+    "anchorfree",
+    "kape technologies",
+    "adguard",
+    "surfeasy",
 )
+
+_KNOWN_VPN_ASNS = {
+    "209103",
+    "62371",
+    "212238",
+    "60068",
+    "9009",
+    "136787",
+    "147049",
+    "43350",
+    "49981",
+    "11878",
+    "39351",
+    "203020",
+    "62240",
+    "50673",
+    "137409",
+    "60781",
+    "28753",
+    "206092",
+    "209854",
+    "202422",
+    "210247",
+    "54104",
+}
 
 _BENIGN_PROXYCHECK_TYPES = {
     "hosting",
@@ -78,6 +129,51 @@ def is_public_ip(ip_str: str | None) -> bool:
         )
     except ValueError:
         return False
+
+
+def _extract_asn_num(val: str | None) -> str:
+    m = re.search(r"\b(?:AS)?(\d{2,7})\b", str(val or ""), re.IGNORECASE)
+    return m.group(1) if m else ""
+
+
+def _iana_offset_minutes(tz_name: str | None) -> int | None:
+    clean = str(tz_name or "").strip()
+    if not clean:
+        return None
+    try:
+        offset = datetime.now(ZoneInfo(clean)).utcoffset()
+        return int(offset.total_seconds() // 60) if offset is not None else None
+    except Exception:
+        return None
+
+
+_CLOUD_RELAY_SAFE_RE = re.compile(r"\b(apple|icloud|akamai|fastly|cloudflare)\b", re.IGNORECASE)
+
+
+def _apply_timezone_rule(res: dict, headers=None, browser_timezone: str | None = None) -> dict:
+    if res.get("isVpn"):
+        return res
+    hdrs = headers or {}
+    org_text = f"{res.get('provider') or ''} {hdrs.get('X-CF-ASOrg') or ''}".strip()
+    if org_text and _CLOUD_RELAY_SAFE_RE.search(org_text):
+        return res
+    is_hosting = bool(res.get("isHosting"))
+    is_mobile = bool(res.get("isMobile"))
+    b_tz = str(browser_timezone or "").strip()
+    ip_tz = str(res.get("ipTimezone") or hdrs.get("X-CF-Timezone") or "").strip()
+    if is_hosting and not is_mobile and b_tz and ip_tz:
+        b_off = _iana_offset_minutes(b_tz)
+        i_off = _iana_offset_minutes(ip_tz)
+        if b_off is not None and i_off is not None:
+            raw_diff = abs(b_off - i_off)
+            diff = min(raw_diff, 1440 - raw_diff)
+            if diff >= 120:
+                updated = dict(res)
+                updated["isVpn"] = True
+                updated["type"] = "VPN/HOSTING"
+                updated["reason"] = f"Datacenter/VPN network mismatch (browser {b_tz} vs IP {ip_tz})"
+                return updated
+    return res
 
 
 def _matches_vpn_hosting_text(*parts: str | None) -> str | None:
@@ -158,7 +254,7 @@ def _lookup_proxycheck(ip_str: str) -> dict | None:
 
 def _lookup_ipapi(ip_str: str) -> dict | None:
     return _fetch_json(
-        f"http://ip-api.com/json/{urllib.parse.quote(ip_str)}?fields=status,country,regionName,city,isp,org,as,asname,mobile,proxy,hosting",
+        f"http://ip-api.com/json/{urllib.parse.quote(ip_str)}?fields=status,country,regionName,city,timezone,isp,org,as,asname,mobile,proxy,hosting",
         timeout=1.8,
     )
 
@@ -175,6 +271,9 @@ def _lookup_ipinfo(ip_str: str) -> dict | None:
 def _query_providers(ip_str: str) -> dict:
     is_tor = ip_str in _get_tor_exit_nodes(non_blocking=True)
     is_vpn = False
+    is_hosting = False
+    is_mobile = False
+    ip_timezone = ""
     reasons: list[str] = []
     provider_name = ""
     conn_type = "TOR" if is_tor else "RESIDENTIAL"
@@ -202,33 +301,50 @@ def _query_providers(ip_str: str) -> dict:
             provider_name = str(entry.get("provider") or entry.get("organisation") or "")
             country = str(entry.get("country") or "")
             city = str(entry.get("city") or "")
+            ip_timezone = ip_timezone or str(entry.get("timezone") or "")
             pc_type = str(entry.get("type") or "").strip()
             pc_type_lower = pc_type.lower()
             op_name = (entry.get("operator") or {}).get("name") if isinstance(entry.get("operator"), dict) else ""
-            if str(entry.get("proxy") or "").lower() == "yes" and (
-                pc_type_lower not in _BENIGN_PROXYCHECK_TYPES or bool(op_name)
-            ):
+            if str(entry.get("proxy") or "").lower() == "yes":
+                if pc_type_lower not in _BENIGN_PROXYCHECK_TYPES or bool(op_name):
+                    is_vpn = True
+                    conn_type = (pc_type or "VPN/PROXY").upper()
+                    reasons.append(f"{pc_type or 'VPN/Proxy'} detected" + (f" ({op_name})" if op_name else ""))
+                elif pc_type_lower == "hosting":
+                    is_hosting = True
+            pc_asn = _extract_asn_num(entry.get("asn"))
+            if pc_asn in _KNOWN_VPN_ASNS and not is_vpn:
                 is_vpn = True
-                conn_type = (pc_type or "VPN/PROXY").upper()
-                reasons.append(f"{pc_type or 'VPN/Proxy'} detected" + (f" ({op_name})" if op_name else ""))
+                conn_type = "VPN"
+                reasons.append(f"VPN exit ASN (AS{pc_asn})")
             kw_match = _matches_vpn_hosting_text(entry.get("provider"), entry.get("organisation"), op_name)
             if kw_match and not is_vpn:
                 is_vpn = True
                 conn_type = "VPN"
                 reasons.append(f"VPN provider network ({kw_match})")
 
-    # 2. ip-api.com (proxy flag + geo; ignore bare hosting flag to avoid blocking campus/ISP NATs)
+    # 2. ip-api.com (proxy flag + geo; bare hosting paired with timezone rule to avoid false positives)
     if isinstance(ipapi_data, dict) and ipapi_data.get("status") == "success":
         responded = True
         provider_name = provider_name or str(ipapi_data.get("isp") or ipapi_data.get("org") or "")
         country = country or str(ipapi_data.get("country") or "")
         city = city or str(ipapi_data.get("city") or "")
+        ip_timezone = str(ipapi_data.get("timezone") or ip_timezone)
+        if ipapi_data.get("hosting"):
+            is_hosting = True
+        if ipapi_data.get("mobile"):
+            is_mobile = True
         if ipapi_data.get("proxy"):
             is_vpn = True
             if conn_type == "RESIDENTIAL":
                 conn_type = "VPN/PROXY"
             reasons.append(f"Proxy/VPN flagged ({ipapi_data.get('isp') or 'anonymous proxy'})")
-        kw_match = _matches_vpn_hosting_text(ipapi_data.get("isp"), ipapi_data.get("org"), ipapi_data.get("as"))
+        api_asn = _extract_asn_num(ipapi_data.get("as"))
+        if api_asn in _KNOWN_VPN_ASNS and not is_vpn:
+            is_vpn = True
+            conn_type = "VPN"
+            reasons.append(f"VPN exit ASN (AS{api_asn})")
+        kw_match = _matches_vpn_hosting_text(ipapi_data.get("isp"), ipapi_data.get("org"), ipapi_data.get("as"), ipapi_data.get("asname"))
         if kw_match and not is_vpn:
             is_vpn = True
             conn_type = "VPN"
@@ -239,6 +355,7 @@ def _query_providers(ip_str: str) -> dict:
         responded = True
         country = country or str(ii_data.get("country") or "")
         city = city or str(ii_data.get("city") or "")
+        ip_timezone = ip_timezone or str(ii_data.get("timezone") or "")
         privacy = ii_data.get("privacy") if isinstance(ii_data.get("privacy"), dict) else {}
         if privacy.get("vpn") or privacy.get("proxy") or privacy.get("tor"):
             is_vpn = True
@@ -257,6 +374,9 @@ def _query_providers(ip_str: str) -> dict:
         "country": country,
         "city": city,
         "location": location,
+        "isHosting": is_hosting,
+        "isMobile": is_mobile,
+        "ipTimezone": ip_timezone,
         "resolved": responded or is_tor,
         "policyVersion": _VPN_POLICY_VERSION,
     }
@@ -324,7 +444,7 @@ def _check_local_dev_outbound_ip() -> dict | None:
     return res
 
 
-def check_vpn_or_proxy(client_ip: str, headers=None) -> dict:
+def check_vpn_or_proxy(client_ip: str, headers=None, browser_timezone: str | None = None) -> dict:
     hdrs = headers or {}
 
     for header_name in _SUSPICIOUS_PROXY_HEADERS:
@@ -340,8 +460,33 @@ def check_vpn_or_proxy(client_ip: str, headers=None) -> dict:
                 "location": "Unknown",
             }
 
+    if str(hdrs.get("CF-IPCountry") or "").strip().upper() == "T1":
+        return {
+            "isVpn": True,
+            "ip": client_ip,
+            "type": "TOR",
+            "provider": "Tor",
+            "reason": "Tor exit node detected (CF T1)",
+            "country": "T1",
+            "city": "",
+            "location": "Tor",
+        }
+
     cf_asn = str(hdrs.get("X-CF-ASN") or "").strip()
+    cf_asn_num = _extract_asn_num(cf_asn)
     cf_asorg = str(hdrs.get("X-CF-ASOrg") or "").strip()
+    if cf_asn_num in _KNOWN_VPN_ASNS:
+        return {
+            "isVpn": True,
+            "ip": client_ip,
+            "type": "VPN/HOSTING",
+            "provider": cf_asorg or cf_asn,
+            "reason": f"VPN/datacenter exit ASN detected via edge (AS{cf_asn_num})",
+            "country": str(hdrs.get("CF-IPCountry") or ""),
+            "city": str(hdrs.get("CF-IPCity") or ""),
+            "location": ", ".join(p for p in (hdrs.get("CF-IPCity"), hdrs.get("CF-IPCountry")) if p) or "Unknown",
+        }
+
     cf_kw = _matches_vpn_hosting_text(cf_asorg, cf_asn)
     if cf_kw:
         return {
@@ -356,7 +501,7 @@ def check_vpn_or_proxy(client_ip: str, headers=None) -> dict:
         }
 
     if is_public_ip(client_ip):
-        return _check_public_ip_cached(client_ip)
+        return _apply_timezone_rule(_check_public_ip_cached(client_ip), hdrs, browser_timezone)
 
     local_res = _check_local_dev_outbound_ip()
     if local_res:

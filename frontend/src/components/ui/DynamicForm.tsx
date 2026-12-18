@@ -134,8 +134,12 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       if (current?.token) {
         headers['X-Submission-Token'] = current.token;
       }
+      const tzParam = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
+      const statusUrl = `/api/form-auth/status?scope=${encodeURIComponent(pollScope)}${
+        tzParam ? `&tz=${encodeURIComponent(tzParam)}` : ''
+      }`;
       const { res } = await smartApiFetch(
-        `/api/form-auth/status?scope=${encodeURIComponent(pollScope)}`,
+        statusUrl,
         { method: 'GET', headers },
         current?.apiBase
       );
