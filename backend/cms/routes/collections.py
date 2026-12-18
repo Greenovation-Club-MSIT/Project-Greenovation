@@ -38,7 +38,7 @@ from ..form_auth import (
 )
 from ..security import check_rate_limit, error_response, get_client_ip, get_current_user, json_response, utc_now
 from ..sheets import append_submission_to_google_sheet, get_sheets_integration_status, is_google_sheet_url
-from ..vpn_check import check_vpn_or_proxy, lookup_ip_geo
+from ..vpn_check import check_vpn_or_proxy, evaluate_timezone_mismatch, lookup_ip_geo
 
 collections_bp = Blueprint("collections", __name__)
 
@@ -203,10 +203,11 @@ def _clean_answers_dict(raw_answers: dict) -> dict:
     return clean_answers
 
 
-def _resolve_request_geo(client_ip: str, raw_tz: str | None = None) -> tuple[str, str]:
+def _resolve_request_geo(client_ip: str, raw_tz: str | None = None) -> tuple[str, str, str]:
     geo = lookup_ip_geo(client_ip, request.headers)
     country = str(geo.get("country") or "Unknown").strip() or "Unknown"
     location = str(geo.get("location") or "").strip()
+    ip_timezone = str(geo.get("ipTimezone") or "").strip()
     if not location or location == "Unknown":
         tz = str(raw_tz or "").strip()
         if tz:
@@ -215,7 +216,7 @@ def _resolve_request_geo(client_ip: str, raw_tz: str | None = None) -> tuple[str
             location = country
         else:
             location = "Unknown"
-    return location[:160], country[:80]
+    return location[:160], country[:80], ip_timezone[:120]
 
 
 def _record_external_choice_tallies(scope: str, clean_answers: dict, form_fields: list[dict] | None) -> None:
@@ -258,7 +259,15 @@ def _record_form_submission(
     submitted_at = utc_now().isoformat()
     client_ip = get_client_ip()
     client_browser = str(browser or request.headers.get("User-Agent") or "Unknown").strip()[:250]
-    client_location, client_country = _resolve_request_geo(client_ip, timezone_str)
+    client_location, client_country, ip_timezone = _resolve_request_geo(client_ip, timezone_str)
+    tz_review = evaluate_timezone_mismatch(timezone_str, ip_timezone, client_country)
+    tz_meta = {
+        "browserTimezone": tz_review["browserTimezone"],
+        "ipTimezone": tz_review["ipTimezone"],
+        "timezoneMismatch": tz_review["timezoneMismatch"],
+        "reviewFlag": tz_review["reviewFlag"],
+        "reviewReason": tz_review["reviewReason"],
+    }
     origin_source = str(
         source or request.headers.get("Referer") or request.headers.get("Origin") or "direct"
     ).strip()[:300]
@@ -294,6 +303,7 @@ def _record_form_submission(
                         "browser": client_browser,
                         "source": origin_source,
                         "storage": storage_name,
+                        **tz_meta,
                         **(extra_doc or {}),
                     }
                 )
@@ -335,6 +345,7 @@ def _record_form_submission(
                     "browser": client_browser,
                     "source": origin_source,
                     "storage": "webhook",
+                    **tz_meta,
                     **(extra_doc or {}),
                 }
             )
@@ -357,6 +368,7 @@ def _record_form_submission(
         "location": client_location,
         "browser": client_browser,
         "source": origin_source,
+        **tz_meta,
         **(extra_doc or {}),
     }
     if fallback_err:
@@ -643,6 +655,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         {"country": k, "count": v}
         for k, v in sorted(country_counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+    flagged_review_count = sum(1 for item in (*subs, *logs) if item.get("timezoneMismatch") or item.get("reviewFlag"))
     return {
         "scope": clean_scope,
         "heading": heading,
@@ -650,6 +663,7 @@ def _compute_scope_analytics(scope: str, use_live_request: bool = False) -> dict
         "totalResponses": len(subs) + len(logs),
         "mongoResponsesCount": len(subs),
         "sheetLogsCount": len(logs),
+        "flaggedReviewCount": flagged_review_count,
         "hasSheet": has_sheet,
         "isEnded": is_ended,
         "showResultsAfterEnd": show_results_after_end,
@@ -1029,6 +1043,36 @@ def manage_recruitment_submissions(sub_id: str | None = None):
     docs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", -1))
     logs = list(submission_logs_col.find({"scope": "recruitment"}, {"_id": 0}).sort("submittedAt", -1))
     return json_response(200, {"submissions": docs, "telemetryLogs": logs, "total": len(docs) + len(logs)})
+
+
+@collections_bp.route("/api/forms/dismiss-flag", methods=["POST"])
+def dismiss_submission_review_flag():
+    user = get_current_user()
+    if not user:
+        return error_response(401, "Administrative authorization required")
+    body = request.get_json(force=True, silent=True) or {}
+    scope = str(body.get("scope") or "").strip()
+    record_id = str(body.get("id") or "").strip()
+    if not scope or not record_id:
+        return error_response(400, "scope and id are required.")
+    update_doc = {
+        "$set": {
+            "timezoneMismatch": False,
+            "reviewFlag": "",
+            "reviewReason": "",
+            "reviewApprovedBy": user.get("email", ""),
+        }
+    }
+    res_count = 0
+    if scope.startswith("events:"):
+        event_id = scope.split(":", 1)[1]
+        res_count += event_submissions_col.update_one({"eventId": event_id, "id": record_id}, update_doc).modified_count
+    else:
+        res_count += submissions_col.update_one({"id": record_id}, update_doc).modified_count
+    res_count += submission_logs_col.update_one({"scope": scope, "id": record_id}, update_doc).modified_count
+    if res_count == 0:
+        return error_response(404, "Flagged record not found.")
+    return json_response(200, {"success": True, "message": "Review flag cleared."})
 
 
 @collections_bp.route("/api/<collection_name>", methods=["GET", "POST"])

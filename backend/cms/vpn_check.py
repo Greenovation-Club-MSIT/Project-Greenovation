@@ -519,30 +519,88 @@ def check_vpn_or_proxy(client_ip: str, headers=None, browser_timezone: str | Non
     }
 
 
+def evaluate_timezone_mismatch(
+    browser_timezone: str | None,
+    ip_timezone: str | None,
+    ip_country: str | None = "",
+    min_diff_minutes: int = 120,
+) -> dict:
+    b_tz = str(browser_timezone or "").strip()[:120]
+    i_tz = str(ip_timezone or "").strip()[:120]
+    c_name = str(ip_country or "").strip()[:80]
+    if not b_tz or not i_tz:
+        return {
+            "timezoneMismatch": False,
+            "browserTimezone": b_tz,
+            "ipTimezone": i_tz,
+            "offsetDiffMinutes": None,
+            "reviewFlag": "",
+            "reviewReason": "",
+        }
+    b_off = _iana_offset_minutes(b_tz)
+    i_off = _iana_offset_minutes(i_tz)
+    if b_off is None or i_off is None:
+        return {
+            "timezoneMismatch": False,
+            "browserTimezone": b_tz,
+            "ipTimezone": i_tz,
+            "offsetDiffMinutes": None,
+            "reviewFlag": "",
+            "reviewReason": "",
+        }
+    raw_diff = abs(b_off - i_off)
+    diff = min(raw_diff, 1440 - raw_diff)
+    if diff >= min_diff_minutes:
+        hours_str = f"{diff / 60:.1f}".rstrip("0").rstrip(".")
+        ip_label = f"{i_tz} / {c_name}" if c_name and c_name != "Unknown" else i_tz
+        return {
+            "timezoneMismatch": True,
+            "browserTimezone": b_tz,
+            "ipTimezone": i_tz,
+            "offsetDiffMinutes": diff,
+            "reviewFlag": "TIMEZONE_MISMATCH",
+            "reviewReason": f"Browser timezone ({b_tz}) differs from IP timezone ({ip_label}) by {hours_str}h",
+        }
+    return {
+        "timezoneMismatch": False,
+        "browserTimezone": b_tz,
+        "ipTimezone": i_tz,
+        "offsetDiffMinutes": diff,
+        "reviewFlag": "",
+        "reviewReason": "",
+    }
+
+
 def lookup_ip_geo(client_ip: str, headers=None) -> dict:
     hdrs = headers or {}
     hdr_city = str(hdrs.get("CF-IPCity") or hdrs.get("X-Vercel-IP-City") or "").strip()
     hdr_country = str(hdrs.get("CF-IPCountry") or hdrs.get("X-Country") or "").strip()
+    hdr_tz = str(hdrs.get("X-CF-Timezone") or "").strip()
 
     country = ""
     city = ""
+    ip_timezone = ""
     if is_public_ip(client_ip):
         geo_res = _check_public_ip_cached(client_ip)
         country = str(geo_res.get("country") or "").strip()
         city = str(geo_res.get("city") or "").strip()
+        ip_timezone = str(geo_res.get("ipTimezone") or "").strip()
     elif client_ip not in ("unknown", ""):
         local_res = _check_local_dev_outbound_ip()
         if local_res:
             country = str(local_res.get("country") or "").strip()
             city = str(local_res.get("city") or "").strip()
+            ip_timezone = str(local_res.get("ipTimezone") or "").strip()
 
     final_country = country or hdr_country or "Unknown"
     final_city = city or hdr_city
+    final_tz = ip_timezone or hdr_tz
     location = ", ".join(p for p in (final_city, final_country) if p and p != "Unknown") or "Unknown"
     return {
         "ip": client_ip,
         "country": final_country[:80],
         "city": final_city[:80],
         "location": location[:160],
+        "ipTimezone": final_tz[:120],
     }
 

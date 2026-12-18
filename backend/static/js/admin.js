@@ -1810,6 +1810,20 @@
       }
     }
 
+    async function dismissReviewFlagFromPanel(scope, recordId, boxId) {
+      try {
+        await apiRequest("/api/forms/dismiss-flag", "POST", { scope, id: recordId });
+        showToast("Marked safe (flag dismissed)");
+        await loadGoogleFormAnalytics(scope, boxId);
+      } catch (err) {
+        showToast("Failed to clear flag: " + err.message);
+      }
+    }
+
+    function isSubmissionFlagged(item) {
+      return Boolean(item && (item.timezoneMismatch || item.reviewFlag));
+    }
+
     function renderGoogleFormsPanel(boxId) {
       const box = document.getElementById(boxId);
       const st = gformPanelCache[boxId];
@@ -1820,6 +1834,10 @@
       const qStats = d.questionStats || [];
       const countries = d.countryBreakdown || [];
       const combined = st.combinedItems || [];
+      const flaggedItems = combined
+        .map((item, combinedIdx) => ({ item, combinedIdx }))
+        .filter(({ item }) => isSubmissionFlagged(item));
+      const flaggedCount = typeof d.flaggedReviewCount === "number" ? d.flaggedReviewCount : flaggedItems.length;
 
       const headerHtml = `
         <div class="gf-header-bar">
@@ -1841,6 +1859,7 @@
               <button type="button" class="gf-subtab ${subtab === 'question' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'question')">Question (${qStats.length})</button>
               <button type="button" class="gf-subtab ${subtab === 'individual' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'individual')">Individual (${combined.length})</button>
               <button type="button" class="gf-subtab ${subtab === 'countries' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'countries')">Countries (${countries.length})</button>
+              <button type="button" class="gf-subtab ${subtab === 'review' ? 'active' : ''}" style="${flaggedCount > 0 && subtab !== 'review' ? 'border-color:rgba(250,204,21,0.55); color:#facc15;' : ''}" onclick="setGfPanelTab('${boxId}', 'review')">Review (${flaggedCount})</button>
             </div>
             <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadGoogleFormAnalytics('${escapeHtml(d.scope)}', '${boxId}')">↻ Refresh</button>
           </div>
@@ -1867,6 +1886,10 @@
             <div class="overview-stat-tile">
               <div class="overview-stat-lbl">Countries Reached</div>
               <div class="overview-stat-val">${countries.length}</div>
+            </div>
+            <div class="overview-stat-tile" style="cursor:pointer; ${flaggedCount > 0 ? 'border-color:rgba(250,204,21,0.55);' : ''}" onclick="setGfPanelTab('${boxId}', 'review')">
+              <div class="overview-stat-lbl" style="${flaggedCount > 0 ? 'color:#facc15;' : ''}">TZ Mismatch Review</div>
+              <div class="overview-stat-val" style="${flaggedCount > 0 ? 'color:#facc15;' : ''}">${flaggedCount}</div>
             </div>
           </div>
         `;
@@ -2112,9 +2135,20 @@
               </div>
               <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--valo-green); margin-bottom:0.4rem;">
                 Submitted: ${escapeHtml(recItem.submittedAt || '')} &bull; Country: ${escapeHtml(recItem.country || 'Unknown')} &bull; IP: ${escapeHtml(recItem.ip || 'unknown')}
+                ${isSubmissionFlagged(recItem) ? `<span class="gf-flag-pill" style="margin-left:0.45rem;">&#9888; TZ Mismatch</span>` : ''}
               </div>
+              ${isSubmissionFlagged(recItem) ? `
+                <div class="gf-review-banner">
+                  <strong>Manual Review Flag:</strong> ${escapeHtml(recItem.reviewReason || 'Browser timezone differs from IP timezone.')}<br/>
+                  <span style="color:var(--text-muted); font-size:0.66rem;">Note: Can indicate a residential proxy or a genuine voter traveling with a fixed device clock.</span>
+                  <div style="margin-top:0.5rem;">
+                    <button type="button" class="btn-sm btn-edit" onclick="dismissReviewFlagFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(recItem.id)}', '${boxId}')">Mark Safe (Dismiss Flag)</button>
+                  </div>
+                </div>
+              ` : ''}
               <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-bottom:0.9rem; word-break:break-all;">
                 Location: ${escapeHtml(recItem.location || 'Unknown')} &bull; Browser: ${escapeHtml(recItem.browser || 'Unknown')}<br/>
+                ${(recItem.browserTimezone || recItem.ipTimezone) ? `Browser TZ: ${escapeHtml(recItem.browserTimezone || 'N/A')} &bull; IP TZ: ${escapeHtml(recItem.ipTimezone || 'N/A')}<br/>` : ''}
                 Source: ${escapeHtml(recItem.source || 'direct')} &bull; Storage: ${isSheetLog ? escapeHtml((recItem.storage || 'google_sheets').toUpperCase()) : 'MONGODB'}
               </div>
               ${isSheetLog
@@ -2174,6 +2208,7 @@
                               <div style="min-width:0; flex:1 1 220px;">
                                 <div class="gf-country-row-meta">
                                   Response #${combinedIdx + 1} &bull; ${escapeHtml(item.submittedAt || "")} &bull; IP: ${escapeHtml(item.ip || "unknown")}
+                                  ${isSubmissionFlagged(item) ? `<span class="gf-flag-pill" style="margin-left:0.35rem;" title="${escapeHtml(item.reviewReason || 'Timezone mismatch')}">&#9888; TZ Mismatch</span>` : ""}
                                 </div>
                                 <div class="gf-country-row-preview">
                                   ${escapeHtml(previewEntries || "Submitted")}
@@ -2187,6 +2222,56 @@
                           `;
                         }).join("")}
                       </ul>
+                    </li>
+                  `;
+                }).join("")}
+              </ul>
+            </div>
+          `;
+        }
+      } else if (subtab === "review") {
+        if (!flaggedItems.length) {
+          bodyHtml = `
+            <div class="gf-card">
+              <div class="gf-review-banner" style="margin-bottom:0; border-left-color:var(--valo-green); background:rgba(22,255,141,0.06); border-color:rgba(22,255,141,0.28); color:var(--valo-green);">
+                No timezone-mismatch flags pending review. Submissions where browser timezone differs from IP timezone by 2+ hours appear here for manual inspection without auto-blocking voters.
+              </div>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <div class="gf-card">
+              <div class="gf-review-banner">
+                <strong>Timezone Mismatch Manual Review (${flaggedItems.length})</strong><br/>
+                These entries were <strong>accepted (not auto-blocked)</strong>, because their browser timezone differed from their IP timezone by 2+ hours. This can happen with a residential proxy OR a genuine voter traveling abroad with a fixed clock — inspect before deleting.
+              </div>
+              <ul class="gf-country-list">
+                ${flaggedItems.map(({ item, combinedIdx }) => {
+                  const isLog = item._kind === "log";
+                  const previewEntries = isLog
+                    ? "Answers stored in Google Sheets"
+                    : Object.entries(item.answers || {})
+                        .slice(0, 3)
+                        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+                        .join(" • ");
+                  return `
+                    <li class="gf-country-row" style="border-left:3px solid #facc15;">
+                      <div style="min-width:0; flex:1 1 240px;">
+                        <div class="gf-country-row-meta" style="color:#facc15;">
+                          Response #${combinedIdx + 1} &bull; ${escapeHtml(item.country || "Unknown")} &bull; IP: ${escapeHtml(item.ip || "unknown")}
+                        </div>
+                        <div class="gf-country-row-preview" style="color:#fef08a;">
+                          ${escapeHtml(item.reviewReason || `Browser TZ (${item.browserTimezone || "N/A"}) vs IP TZ (${item.ipTimezone || "N/A"})`)}
+                        </div>
+                        <div class="gf-country-row-preview">
+                          ${escapeHtml(previewEntries || "Submitted")}
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:0.35rem; flex-wrap:wrap; flex-shrink:0;">
+                        <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="openGfIndividualAt('${boxId}', ${combinedIdx})">View</button>
+                        <button type="button" class="btn-sm btn-edit" onclick="dismissReviewFlagFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(item.id)}', '${boxId}')">Mark Safe</button>
+                        <button type="button" class="btn-sm btn-delete" onclick="deleteFormRecordFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(item.id)}', '${boxId}')">Delete</button>
+                      </div>
                     </li>
                   `;
                 }).join("")}
