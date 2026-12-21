@@ -38,7 +38,7 @@ from ..form_auth import (
 )
 from ..security import check_rate_limit, error_response, get_client_ip, get_current_user, json_response, utc_now
 from ..sheets import append_submission_to_google_sheet, get_sheets_integration_status, is_google_sheet_url
-from ..vpn_check import check_vpn_or_proxy, evaluate_timezone_mismatch, lookup_ip_geo
+from ..vpn_check import check_vpn_or_proxy, evaluate_timezone_mismatch, lookup_ip_geo, run_strict_submission_audit
 
 collections_bp = Blueprint("collections", __name__)
 
@@ -716,6 +716,7 @@ def get_public_form_results():
                 {
                     "rank": r["rank"],
                     "option": r["option"],
+                    "count": int(r.get("count") or 0),
                     **({"image": r["image"]} if r.get("image") else {}),
                 }
                 for r in q.get("rankings", [])
@@ -1073,6 +1074,42 @@ def dismiss_submission_review_flag():
     if res_count == 0:
         return error_response(404, "Flagged record not found.")
     return json_response(200, {"success": True, "message": "Review flag cleared."})
+
+
+@collections_bp.route("/api/forms/audit", methods=["POST"])
+def audit_form_submissions():
+    if not get_current_user():
+        return error_response(401, "Administrative authorization required")
+    body = request.get_json(force=True, silent=True) or {}
+    scope = str(body.get("scope") or "recruitment").strip()
+    if scope.startswith("events:"):
+        event_id = scope.split(":", 1)[1]
+        docs = list(event_submissions_col.find({"eventId": event_id}, {"_id": 0}).sort("submittedAt", 1))
+    else:
+        docs = list(submissions_col.find({}, {"_id": 0}).sort("submittedAt", 1))
+    report = run_strict_submission_audit(docs)
+    report["scope"] = scope
+    return json_response(200, report)
+
+
+@collections_bp.route("/api/forms/audit-clean", methods=["POST"])
+def clean_audited_form_submissions():
+    if not get_current_user():
+        return error_response(401, "Administrative authorization required")
+    body = request.get_json(force=True, silent=True) or {}
+    scope = str(body.get("scope") or "").strip()
+    raw_ids = body.get("ids")
+    if not scope or not isinstance(raw_ids, list):
+        return error_response(400, "scope and ids list are required.")
+    clean_ids = [str(i).strip() for i in raw_ids if str(i).strip()]
+    if not clean_ids:
+        return json_response(200, {"success": True, "deleted": 0})
+    if scope.startswith("events:"):
+        event_id = scope.split(":", 1)[1]
+        res = event_submissions_col.delete_many({"eventId": event_id, "id": {"$in": clean_ids}})
+    else:
+        res = submissions_col.delete_many({"id": {"$in": clean_ids}})
+    return json_response(200, {"success": True, "deleted": res.deleted_count, "message": f"Removed {res.deleted_count} submission(s)."})
 
 
 @collections_bp.route("/api/<collection_name>", methods=["GET", "POST"])

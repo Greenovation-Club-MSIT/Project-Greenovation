@@ -1827,6 +1827,58 @@
       }
     }
 
+    async function runFormAudit(scope, boxId) {
+      const st = gformPanelCache[boxId];
+      if (!st) return;
+      st.subtab = "audit";
+      st.auditLoading = true;
+      st.auditError = "";
+      renderGoogleFormsPanel(boxId);
+      try {
+        const report = await apiRequest("/api/forms/audit", "POST", { scope });
+        st.auditReport = report;
+        st.auditLoading = false;
+        showToast(`Audit complete: ${report.summary?.vpnCount || 0} VPN/proxy, ${report.summary?.dupIpExtras || 0} dup IP, ${report.summary?.dupNameExtras || 0} dup name`);
+        renderGoogleFormsPanel(boxId);
+      } catch (err) {
+        st.auditLoading = false;
+        st.auditError = err.message || "Audit failed";
+        showToast("Audit failed: " + st.auditError);
+        renderGoogleFormsPanel(boxId);
+      }
+    }
+
+    async function cleanFormAuditIds(scope, category, boxId) {
+      const st = gformPanelCache[boxId];
+      const rep = st?.auditReport;
+      if (!rep) return;
+      let ids = [];
+      let label = "";
+      if (category === "vpn") {
+        ids = rep.removableVpnIds || [];
+        label = `${ids.length} confirmed VPN/proxy submission(s)`;
+      } else if (category === "dupIp") {
+        ids = rep.removableDupIpIds || [];
+        label = `${ids.length} duplicate-IP extra submission(s) (keeping earliest)`;
+      } else if (category === "dupName") {
+        ids = rep.removableDupNameIds || [];
+        label = `${ids.length} duplicate-name extra submission(s) (keeping earliest)`;
+      }
+      if (!ids.length) {
+        showToast("Nothing to remove in this category.");
+        return;
+      }
+      if (!confirm(`Permanently delete ${label}?`)) return;
+      try {
+        const res = await apiRequest("/api/forms/audit-clean", "POST", { scope, ids });
+        showToast(`Deleted ${res.deleted ?? ids.length} submission(s)`);
+        await loadGoogleFormAnalytics(scope, boxId);
+        await runFormAudit(scope, boxId);
+      } catch (err) {
+        showToast("Cleanup failed: " + err.message);
+      }
+    }
+
     function isSubmissionFlagged(item) {
       return Boolean(item && (item.timezoneMismatch || item.reviewFlag));
     }
@@ -1867,7 +1919,9 @@
               <button type="button" class="gf-subtab ${subtab === 'individual' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'individual')">Individual (${combined.length})</button>
               <button type="button" class="gf-subtab ${subtab === 'countries' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'countries')">Countries (${countries.length})</button>
               <button type="button" class="gf-subtab ${subtab === 'review' ? 'active' : ''}" style="${flaggedCount > 0 && subtab !== 'review' ? 'border-color:rgba(250,204,21,0.55); color:#facc15;' : ''}" onclick="setGfPanelTab('${boxId}', 'review')">Review (${flaggedCount})</button>
+              <button type="button" class="gf-subtab ${subtab === 'audit' ? 'active' : ''}" onclick="setGfPanelTab('${boxId}', 'audit')">Audit</button>
             </div>
+            <button type="button" class="btn-sm btn-edit" style="border-color:rgba(56,189,248,0.55); color:#38bdf8;" onclick="runFormAudit('${escapeHtml(d.scope)}', '${boxId}')">${st.auditLoading ? 'Auditing...' : '&#128269; Audit VPN &amp; Duplicates'}</button>
             <button type="button" class="btn-sm btn-edit btn-readonly-copy" onclick="loadGoogleFormAnalytics('${escapeHtml(d.scope)}', '${boxId}')">↻ Refresh</button>
           </div>
         </div>
@@ -2286,6 +2340,156 @@
             </div>
           `;
         }
+      } else if (subtab === "audit") {
+        if (st.auditLoading) {
+          bodyHtml = `
+            <div class="gf-card" style="display:flex; align-items:center; gap:0.75rem; font-family:var(--font-mono); font-size:0.78rem; color:var(--valo-green);">
+              <span class="tab-loading-spinner"></span>
+              <span>Running strict duplicate IP, duplicate name, Tor, X4BNet CIDR, ip-api &amp; foreign ProxyCheck audit...</span>
+            </div>
+          `;
+        } else if (st.auditError) {
+          bodyHtml = `
+            <div class="gf-card" style="border-top-color:var(--valo-red); color:#ff9ca4; font-family:var(--font-mono); font-size:0.78rem;">
+              Audit failed: ${escapeHtml(st.auditError)}
+              <div style="margin-top:0.75rem;">
+                <button type="button" class="btn-sm btn-edit" onclick="runFormAudit('${escapeHtml(d.scope)}', '${boxId}')">Retry Audit</button>
+              </div>
+            </div>
+          `;
+        } else if (!st.auditReport) {
+          bodyHtml = `
+            <div class="gf-card">
+              <div style="font-size:0.84rem; color:var(--text-muted); margin-bottom:0.85rem; line-height:1.55;">
+                Run an on-demand strict audit across all MongoDB submissions for this form:<br/>
+                &bull; Duplicate IP addresses (keep earliest)<br/>
+                &bull; Duplicate normalized names (keep earliest)<br/>
+                &bull; Tor exit nodes, X4BNet VPN CIDRs, <code>ip-api</code> proxy/VPN ASNs, and ProxyCheck foreign residential/proxy scan
+              </div>
+              <button type="button" class="btn-sm btn-edit" style="border-color:rgba(56,189,248,0.55); color:#38bdf8;" onclick="runFormAudit('${escapeHtml(d.scope)}', '${boxId}')">&#128269; Run Strict Audit Now</button>
+            </div>
+          `;
+        } else {
+          const rep = st.auditReport;
+          const sum = rep.summary || {};
+          const vpnHits = rep.vpnHits || [];
+          const dupIpGroups = rep.duplicateIpGroups || [];
+          const dupNameGroups = rep.duplicateNameGroups || [];
+          const hostHits = rep.hostingReviewHits || [];
+          bodyHtml = `
+            <div class="gf-kpi-grid">
+              <div class="overview-stat-tile">
+                <div class="overview-stat-lbl">Submissions Scanned</div>
+                <div class="overview-stat-val">${rep.totalScanned || 0}</div>
+              </div>
+              <div class="overview-stat-tile" style="${(sum.vpnCount || 0) > 0 ? 'border-color:rgba(248,113,113,0.6);' : ''}">
+                <div class="overview-stat-lbl" style="${(sum.vpnCount || 0) > 0 ? 'color:#f87171;' : ''}">VPN / Proxy Hits</div>
+                <div class="overview-stat-val" style="${(sum.vpnCount || 0) > 0 ? 'color:#f87171;' : ''}">${sum.vpnCount || 0}</div>
+              </div>
+              <div class="overview-stat-tile" style="${(sum.dupIpExtras || 0) > 0 ? 'border-color:rgba(250,204,21,0.55);' : ''}">
+                <div class="overview-stat-lbl" style="${(sum.dupIpExtras || 0) > 0 ? 'color:#facc15;' : ''}">Dup IP Extras</div>
+                <div class="overview-stat-val" style="${(sum.dupIpExtras || 0) > 0 ? 'color:#facc15;' : ''}">${sum.dupIpExtras || 0}</div>
+              </div>
+              <div class="overview-stat-tile" style="${(sum.dupNameExtras || 0) > 0 ? 'border-color:rgba(250,204,21,0.55);' : ''}">
+                <div class="overview-stat-lbl" style="${(sum.dupNameExtras || 0) > 0 ? 'color:#facc15;' : ''}">Dup Name Extras</div>
+                <div class="overview-stat-val" style="${(sum.dupNameExtras || 0) > 0 ? 'color:#facc15;' : ''}">${sum.dupNameExtras || 0}</div>
+              </div>
+              <div class="overview-stat-tile">
+                <div class="overview-stat-lbl">Hosting Review</div>
+                <div class="overview-stat-val">${sum.hostingReviewCount || 0}</div>
+              </div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted);">
+              ip-api resolved: ${rep.ipApiResolved || 0}/${rep.uniqueIps || 0} &bull;
+              Tor exits: ${rep.torNodesLoaded || 0} &bull;
+              X4BNet CIDRs: ${rep.x4bCidrsLoaded || 0} &bull;
+              Foreign ProxyCheck: ${rep.foreignCheckedCount || 0} &bull;
+              Name field: ${escapeHtml(rep.nameFieldUsed || 'none')}
+            </div>
+
+            <div class="gf-card" style="border-top-color:${vpnHits.length ? '#f87171' : 'var(--valo-green)'};">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                <div style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:${vpnHits.length ? '#f87171' : 'var(--valo-green)'}; text-transform:uppercase;">
+                  Confirmed VPN / Proxy / Tor Hits (${vpnHits.length})
+                </div>
+                ${(rep.removableVpnIds || []).length ? `<button type="button" class="btn-sm btn-delete" onclick="cleanFormAuditIds('${escapeHtml(d.scope)}', 'vpn', '${boxId}')">Remove All VPN/Proxy (${rep.removableVpnIds.length})</button>` : ''}
+              </div>
+              ${vpnHits.length ? `
+                <ul class="gf-country-list">
+                  ${vpnHits.map(h => `
+                    <li class="gf-country-row" style="border-left:3px solid #f87171;">
+                      <div style="min-width:0; flex:1 1 240px;">
+                        <div class="gf-country-row-meta" style="color:#f87171;">${escapeHtml(h.id)} &bull; ${escapeHtml(h.country)} &bull; IP: ${escapeHtml(h.ip)}</div>
+                        <div class="gf-country-row-preview" style="color:#fff;">${escapeHtml(h.reason)}</div>
+                        <div class="gf-country-row-preview">${escapeHtml(h.isp || '')}${h.name ? ' • Name: ' + escapeHtml(h.name) : ''}</div>
+                      </div>
+                      <button type="button" class="btn-sm btn-delete" onclick="deleteFormRecordFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(h.id)}', '${boxId}')">Delete</button>
+                    </li>
+                  `).join("")}
+                </ul>
+              ` : `<div style="font-size:0.78rem; color:var(--text-muted);">No confirmed VPN, proxy, Tor, or known VPN CIDR/ASN entries detected.</div>`}
+            </div>
+
+            <div class="gf-card" style="border-top-color:${dupIpGroups.length ? '#facc15' : 'var(--valo-green)'};">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                <div style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:${dupIpGroups.length ? '#facc15' : 'var(--valo-green)'}; text-transform:uppercase;">
+                  Duplicate IP Groups (${dupIpGroups.length} groups / ${sum.dupIpExtras || 0} extras)
+                </div>
+                ${(rep.removableDupIpIds || []).length ? `<button type="button" class="btn-sm btn-delete" onclick="cleanFormAuditIds('${escapeHtml(d.scope)}', 'dupIp', '${boxId}')">Remove Duplicate IPs (${rep.removableDupIpIds.length})</button>` : ''}
+              </div>
+              ${dupIpGroups.length ? `
+                <ul class="gf-country-list">
+                  ${dupIpGroups.map(g => `
+                    <li class="gf-country-group" style="border-left:3px solid #facc15;">
+                      <div class="gf-country-row-meta" style="color:#facc15; margin-bottom:0.35rem;">[${g.count}x] IP: ${escapeHtml(g.ip)}</div>
+                      <div class="gf-country-row-preview" style="color:var(--valo-green);">KEEP: ${escapeHtml(g.keep.id)} (${escapeHtml(g.keep.submittedAt)}) ${g.keep.name ? '• ' + escapeHtml(g.keep.name) : ''}</div>
+                      ${(g.duplicates || []).map(x => `<div class="gf-country-row-preview" style="color:#ff9ca4;">DUP : ${escapeHtml(x.id)} (${escapeHtml(x.submittedAt)}) ${x.name ? '• ' + escapeHtml(x.name) : ''}</div>`).join("")}
+                    </li>
+                  `).join("")}
+                </ul>
+              ` : `<div style="font-size:0.78rem; color:var(--text-muted);">No duplicate IP addresses found.</div>`}
+            </div>
+
+            <div class="gf-card" style="border-top-color:${dupNameGroups.length ? '#facc15' : 'var(--valo-green)'};">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                <div style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:${dupNameGroups.length ? '#facc15' : 'var(--valo-green)'}; text-transform:uppercase;">
+                  Duplicate Name Groups (${dupNameGroups.length} groups / ${sum.dupNameExtras || 0} extras)
+                </div>
+                ${(rep.removableDupNameIds || []).length ? `<button type="button" class="btn-sm btn-delete" onclick="cleanFormAuditIds('${escapeHtml(d.scope)}', 'dupName', '${boxId}')">Remove Duplicate Names (${rep.removableDupNameIds.length})</button>` : ''}
+              </div>
+              ${dupNameGroups.length ? `
+                <ul class="gf-country-list">
+                  ${dupNameGroups.map(g => `
+                    <li class="gf-country-group" style="border-left:3px solid #facc15;">
+                      <div class="gf-country-row-meta" style="color:#facc15; margin-bottom:0.35rem;">[${g.count}x] "${escapeHtml(g.normalizedName)}"</div>
+                      <div class="gf-country-row-preview" style="color:var(--valo-green);">KEEP: ${escapeHtml(g.keep.id)} (${escapeHtml(g.keep.submittedAt)}) • ${escapeHtml(g.keep.ip)}</div>
+                      ${(g.duplicates || []).map(x => `<div class="gf-country-row-preview" style="color:#ff9ca4;">DUP : ${escapeHtml(x.id)} (${escapeHtml(x.submittedAt)}) • ${escapeHtml(x.ip)}</div>`).join("")}
+                    </li>
+                  `).join("")}
+                </ul>
+              ` : `<div style="font-size:0.78rem; color:var(--text-muted);">No duplicate normalized names found.</div>`}
+            </div>
+
+            ${hostHits.length ? `
+              <div class="gf-card" style="border-top-color:#38bdf8;">
+                <div style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:#38bdf8; text-transform:uppercase; margin-bottom:0.75rem;">
+                  Hosting / Datacenter Manual Review (${hostHits.length})
+                </div>
+                <ul class="gf-country-list">
+                  ${hostHits.map(h => `
+                    <li class="gf-country-row" style="border-left:3px solid #38bdf8;">
+                      <div style="min-width:0; flex:1 1 240px;">
+                        <div class="gf-country-row-meta" style="color:#38bdf8;">${escapeHtml(h.id)} &bull; ${escapeHtml(h.country)} &bull; IP: ${escapeHtml(h.ip)}</div>
+                        <div class="gf-country-row-preview">${escapeHtml(h.isp || '')} &bull; ${escapeHtml(h.reason)}</div>
+                      </div>
+                      <button type="button" class="btn-sm btn-delete" onclick="deleteFormRecordFromPanel('${escapeHtml(d.scope)}', '${escapeHtml(h.id)}', '${boxId}')">Delete</button>
+                    </li>
+                  `).join("")}
+                </ul>
+              </div>
+            ` : ''}
+          `;
+        }
       }
 
       box.innerHTML = `<div class="gf-shell">${headerHtml}${bodyHtml}</div>`;
@@ -2310,6 +2514,9 @@
           subtab: prev.subtab || "summary",
           qIndex: prev.qIndex || 0,
           iIndex: prev.iIndex || 0,
+          auditReport: prev.auditReport || null,
+          auditLoading: false,
+          auditError: "",
         };
         renderGoogleFormsPanel(targetBoxId);
       } catch (err) {
