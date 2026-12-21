@@ -6,6 +6,7 @@ import { CloudImage } from './CloudImage';
 interface RankingItem {
   rank: number;
   option: string;
+  count?: number;
   image?: string;
 }
 
@@ -50,7 +51,36 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
           setData(null);
           return;
         }
-        setData(json as PublicResultsPayload);
+        const payload = json as PublicResultsPayload;
+        const missingCounts = payload.questions?.some((q) =>
+          q.rankings?.some((r) => typeof r.count !== 'number')
+        );
+        if (missingCounts) {
+          try {
+            const { res: cntRes } = await smartApiFetch(
+              `/api/polls/results?scope=${encodeURIComponent(scope)}`,
+              { method: 'GET' }
+            );
+            if (cntRes.ok) {
+              const cntJson = await cntRes.json().catch(() => null);
+              const resultsMap = (cntJson?.results || {}) as Record<string, Record<string, number>>;
+              payload.questions = payload.questions.map((q) => {
+                const qCounts = resultsMap[q.label] || {};
+                return {
+                  ...q,
+                  rankings: q.rankings.map((r) => ({
+                    ...r,
+                    count: typeof r.count === 'number' ? r.count : Number(qCounts[r.option] ?? 0),
+                  })),
+                };
+              });
+            }
+          } catch {
+            // Keep rankings visible even if count lookup fails
+          }
+        }
+        if (!active) return;
+        setData(payload);
       })
       .catch(() => {
         if (active) setError('Unable to reach server for published results.');
@@ -122,6 +152,7 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
 
               {(() => {
                 const hasAnyImage = q.rankings.some((r) => Boolean(r.image));
+                const hasCounts = q.rankings.some((r) => typeof r.count === 'number');
                 return (
                   <div className="space-y-2.5">
                     {q.rankings.map((r) => {
@@ -142,15 +173,18 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
                           : isThird
                             ? '#fb923c'
                             : '#16ff8d';
+                      const gridCols = hasAnyImage
+                        ? hasCounts
+                          ? 'grid-cols-[64px_64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_84px_minmax(0,1fr)_96px]'
+                          : 'grid-cols-[64px_64px_minmax(0,1fr)] sm:grid-cols-[72px_84px_minmax(0,1fr)]'
+                        : hasCounts
+                          ? 'grid-cols-[64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_minmax(0,1fr)_96px]'
+                          : 'grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[72px_minmax(0,1fr)]';
 
                       return (
                         <div
                           key={r.option}
-                          className={`grid items-center gap-4 px-4 py-3 border transition-colors ${
-                            hasAnyImage
-                              ? 'grid-cols-[64px_64px_minmax(0,1fr)] sm:grid-cols-[72px_84px_minmax(0,1fr)]'
-                              : 'grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[72px_minmax(0,1fr)]'
-                          } ${rowTone}`}
+                          className={`grid items-center gap-3 sm:gap-4 px-4 py-3 border transition-colors ${gridCols} ${rowTone}`}
                         >
                           <div
                             className="flex items-center justify-start gap-1.5 font-mono text-sm sm:text-base font-bold tabular-nums whitespace-nowrap"
@@ -202,6 +236,20 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
                               {r.option}
                             </span>
                           </div>
+
+                          {hasCounts && typeof r.count === 'number' && (
+                            <div className="flex flex-col items-end justify-center text-right shrink-0 pl-2">
+                              <span
+                                className="font-mono text-base sm:text-lg font-bold tabular-nums leading-none"
+                                style={{ color: r.rank <= 3 ? rankColor : '#16ff8d' }}
+                              >
+                                {r.count}
+                              </span>
+                              <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-white/45 mt-1">
+                                {r.count === 1 ? 'vote' : 'votes'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}

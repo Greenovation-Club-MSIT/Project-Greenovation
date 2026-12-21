@@ -18,6 +18,7 @@ from .security import utc_now
 
 _vpn_lock = threading.Lock()
 _tor_cache: dict = {"ips": set(), "fetched_at": 0.0}
+_x4b_cache: dict = {"nets": [], "fetched_at": 0.0}
 _mem_ip_cache: dict[str, tuple[float, dict]] = {}
 _local_outbound_cache: dict = {"fetched_at": 0.0, "result": None}
 
@@ -602,5 +603,291 @@ def lookup_ip_geo(client_ip: str, headers=None) -> dict:
         "city": final_city[:80],
         "location": location[:160],
         "ipTimezone": final_tz[:120],
+    }
+
+
+def _get_x4bnet_vpn_cidrs() -> list:
+    now = time.time()
+    with _vpn_lock:
+        if _x4b_cache["nets"] and (now - _x4b_cache["fetched_at"] < _TOR_CACHE_TTL_SEC):
+            return list(_x4b_cache["nets"])
+        cached_nets = list(_x4b_cache["nets"])
+    try:
+        req = urllib.request.Request(
+            "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt",
+            headers={"User-Agent": "GreenovationSecurityGuard/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
+            if resp.status == 200:
+                lines = resp.read().decode("utf-8", errors="ignore").splitlines()
+                nets = [ipaddress.ip_network(ln.strip()) for ln in lines if ln.strip() and not ln.startswith("#")]
+                if nets:
+                    with _vpn_lock:
+                        _x4b_cache["nets"] = nets
+                        _x4b_cache["fetched_at"] = now
+                    return nets
+    except Exception:
+        pass
+    return cached_nets
+
+
+def _batch_lookup_ipapi(ips: list[str]) -> dict[str, dict]:
+    result_map: dict[str, dict] = {}
+    for i in range(0, len(ips), 100):
+        chunk = ips[i : i + 100]
+        payload = json.dumps(
+            [
+                {
+                    "query": ip,
+                    "fields": "status,query,country,countryCode,timezone,isp,org,as,asname,mobile,proxy,hosting",
+                }
+                for ip in chunk
+            ]
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "http://ip-api.com/batch",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "GreenovationAudit/1.0"},
+        )
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(req, timeout=12.0) as resp:
+                    if resp.status == 200:
+                        items = json.loads(resp.read().decode("utf-8"))
+                        for item in items:
+                            if isinstance(item, dict) and item.get("query"):
+                                result_map[item["query"]] = item
+                        break
+            except Exception:
+                if attempt == 0:
+                    time.sleep(1.5)
+        if i + 100 < len(ips):
+            time.sleep(0.4)
+    return result_map
+
+
+def run_strict_submission_audit(docs: list[dict], name_field_label: str | None = None) -> dict:
+    """Audit submissions (sorted ascending by submittedAt) for duplicate IPs, duplicate names, and VPN/proxy/Tor/CIDR signals."""
+    ordered = sorted(docs, key=lambda d: str(d.get("submittedAt") or ""))
+
+    # Determine primary name field label
+    resolved_name_key = str(name_field_label or "").strip()
+    if not resolved_name_key:
+        for d in ordered[:50]:
+            ans = d.get("answers") or {}
+            if "Full Name" in ans:
+                resolved_name_key = "Full Name"
+                break
+            match = next((k for k in ans.keys() if "name" in str(k).lower()), "")
+            if match:
+                resolved_name_key = match
+                break
+
+    # 1. Duplicate IP groups
+    ip_buckets: dict[str, list[dict]] = {}
+    for d in ordered:
+        ip = str(d.get("ip") or "").strip()
+        if ip and ip != "unknown":
+            ip_buckets.setdefault(ip, []).append(d)
+
+    duplicate_ip_groups = []
+    dup_ip_ids: list[str] = []
+    for ip, grp in sorted(ip_buckets.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        if len(grp) <= 1:
+            continue
+        keep = grp[0]
+        extras = grp[1:]
+        dup_ip_ids.extend(str(x.get("id") or "") for x in extras if x.get("id"))
+        duplicate_ip_groups.append(
+            {
+                "ip": ip,
+                "count": len(grp),
+                "keep": {
+                    "id": keep.get("id", ""),
+                    "submittedAt": keep.get("submittedAt", ""),
+                    "name": str((keep.get("answers") or {}).get(resolved_name_key) or "") if resolved_name_key else "",
+                    "country": keep.get("country", "Unknown"),
+                },
+                "duplicates": [
+                    {
+                        "id": x.get("id", ""),
+                        "submittedAt": x.get("submittedAt", ""),
+                        "name": str((x.get("answers") or {}).get(resolved_name_key) or "") if resolved_name_key else "",
+                        "country": x.get("country", "Unknown"),
+                    }
+                    for x in extras
+                ],
+            }
+        )
+
+    # 2. Duplicate normalized name groups
+    duplicate_name_groups = []
+    dup_name_ids: list[str] = []
+    if resolved_name_key:
+        name_buckets: dict[str, list[dict]] = {}
+        for d in ordered:
+            raw_name = str((d.get("answers") or {}).get(resolved_name_key) or "")
+            norm = re.sub(r"\s+", " ", raw_name.strip()).lower()
+            if norm:
+                name_buckets.setdefault(norm, []).append(d)
+        for norm, grp in sorted(name_buckets.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            if len(grp) <= 1:
+                continue
+            keep = grp[0]
+            extras = grp[1:]
+            dup_name_ids.extend(str(x.get("id") or "") for x in extras if x.get("id"))
+            duplicate_name_groups.append(
+                {
+                    "normalizedName": norm,
+                    "count": len(grp),
+                    "keep": {
+                        "id": keep.get("id", ""),
+                        "submittedAt": keep.get("submittedAt", ""),
+                        "rawName": str((keep.get("answers") or {}).get(resolved_name_key) or ""),
+                        "ip": keep.get("ip", "unknown"),
+                        "country": keep.get("country", "Unknown"),
+                    },
+                    "duplicates": [
+                        {
+                            "id": x.get("id", ""),
+                            "submittedAt": x.get("submittedAt", ""),
+                            "rawName": str((x.get("answers") or {}).get(resolved_name_key) or ""),
+                            "ip": x.get("ip", "unknown"),
+                            "country": x.get("country", "Unknown"),
+                        }
+                        for x in extras
+                    ],
+                }
+            )
+
+    # 3. Strict VPN / Proxy / Tor / X4BNet CIDR / ASN / ProxyCheck foreign check
+    tor_nodes = _get_tor_exit_nodes(non_blocking=False)
+    x4b_nets = _get_x4bnet_vpn_cidrs()
+    unique_public_ips = sorted(
+        {str(d.get("ip") or "").strip() for d in ordered if is_public_ip(str(d.get("ip") or "").strip())}
+    )
+    ipapi_map = _batch_lookup_ipapi(unique_public_ips) if unique_public_ips else {}
+
+    vpn_hits = []
+    hosting_review_hits = []
+    foreign_candidates = []
+    tz_mismatch_count = 0
+
+    for d in ordered:
+        ip = str(d.get("ip") or "").strip()
+        info = ipapi_map.get(ip, {})
+        country = str(info.get("country") or d.get("country") or "Unknown")
+        isp = str(info.get("isp") or "")
+        org = str(info.get("org") or "")
+        as_s = str(info.get("as") or "")
+        asname = str(info.get("asname") or "")
+        asn_num = _extract_asn_num(as_s)
+        is_proxy = bool(info.get("proxy"))
+        is_host = bool(info.get("hosting"))
+        is_mobile = bool(info.get("mobile"))
+        is_safe_relay = bool(_CLOUD_RELAY_SAFE_RE.search(f"{isp} {org} {as_s}"))
+        in_tor = ip in tor_nodes
+        in_x4b = False
+        try:
+            ip_obj = ipaddress.ip_address(ip)
+            in_x4b = (ip_obj.version == 4) and any(ip_obj in n for n in x4b_nets)
+        except ValueError:
+            pass
+        kw = _matches_vpn_hosting_text(isp, org, as_s, asname)
+        name_val = str((d.get("answers") or {}).get(resolved_name_key) or "") if resolved_name_key else ""
+
+        if d.get("timezoneMismatch") or d.get("reviewFlag"):
+            tz_mismatch_count += 1
+
+        reasons: list[str] = []
+        if in_tor:
+            reasons.append("Tor exit node")
+        if in_x4b:
+            reasons.append("X4BNet VPN CIDR")
+        if is_proxy:
+            reasons.append("ip-api proxy=True")
+        if asn_num in _KNOWN_VPN_ASNS:
+            reasons.append(f"VPN exit ASN (AS{asn_num})")
+        if kw:
+            reasons.append(f"VPN keyword ({kw})")
+
+        if reasons:
+            vpn_hits.append(
+                {
+                    "id": d.get("id", ""),
+                    "submittedAt": d.get("submittedAt", ""),
+                    "ip": ip,
+                    "country": country,
+                    "isp": isp or org or as_s,
+                    "name": name_val,
+                    "reason": "; ".join(dict.fromkeys(reasons)),
+                }
+            )
+        else:
+            if is_host and not is_safe_relay:
+                hosting_review_hits.append(
+                    {
+                        "id": d.get("id", ""),
+                        "submittedAt": d.get("submittedAt", ""),
+                        "ip": ip,
+                        "country": country,
+                        "isp": isp or org or as_s,
+                        "name": name_val,
+                        "mobile": is_mobile,
+                        "reason": "Hosting/datacenter IP (proxy=False)",
+                    }
+                )
+            if country not in ("India", "IN", "Unknown") and is_public_ip(ip):
+                foreign_candidates.append((d, ip, country, isp or org, name_val))
+
+    # Spot-check non-India IPs individually via ProxyCheck.io (max 25 per audit for speed & quota safety)
+    foreign_checked = 0
+    for d, ip, country, isp_org, name_val in foreign_candidates[:25]:
+        pc_data = _lookup_proxycheck(ip)
+        foreign_checked += 1
+        if isinstance(pc_data, dict) and pc_data.get("status") in ("ok", "warning"):
+            entry = pc_data.get(ip)
+            if isinstance(entry, dict):
+                pc_type = str(entry.get("type") or "").strip()
+                pc_type_lower = pc_type.lower()
+                op_name = (entry.get("operator") or {}).get("name") if isinstance(entry.get("operator"), dict) else ""
+                if str(entry.get("proxy") or "").lower() == "yes" and (pc_type_lower != "hosting" or bool(op_name)):
+                    vpn_hits.append(
+                        {
+                            "id": d.get("id", ""),
+                            "submittedAt": d.get("submittedAt", ""),
+                            "ip": ip,
+                            "country": country,
+                            "isp": str(entry.get("provider") or entry.get("organisation") or isp_org),
+                            "name": name_val,
+                            "reason": f"ProxyCheck {pc_type or 'Proxy'}" + (f" ({op_name})" if op_name else ""),
+                        }
+                    )
+
+    vpn_ids = sorted({h["id"] for h in vpn_hits if h.get("id")})
+    return {
+        "totalScanned": len(ordered),
+        "uniqueIps": len(unique_public_ips),
+        "ipApiResolved": len(ipapi_map),
+        "torNodesLoaded": len(tor_nodes),
+        "x4bCidrsLoaded": len(x4b_nets),
+        "nameFieldUsed": resolved_name_key,
+        "foreignCheckedCount": foreign_checked,
+        "timezoneMismatchCount": tz_mismatch_count,
+        "duplicateIpGroups": duplicate_ip_groups,
+        "duplicateNameGroups": duplicate_name_groups,
+        "vpnHits": vpn_hits,
+        "hostingReviewHits": hosting_review_hits,
+        "removableVpnIds": vpn_ids,
+        "removableDupIpIds": sorted(set(dup_ip_ids)),
+        "removableDupNameIds": sorted(set(dup_name_ids)),
+        "summary": {
+            "dupIpGroups": len(duplicate_ip_groups),
+            "dupIpExtras": len(dup_ip_ids),
+            "dupNameGroups": len(duplicate_name_groups),
+            "dupNameExtras": len(dup_name_ids),
+            "vpnCount": len(vpn_ids),
+            "hostingReviewCount": len(hosting_review_hits),
+        },
     }
 
