@@ -44,8 +44,75 @@ const getMaxSelections = (field: FormField): number | null => {
   return 1;
 };
 
+const VOTE_LOCK_DB = 'gcmsit_vote_locks';
+const VOTE_LOCK_STORE = 'locks';
+
 const getBrowserSubmissionKey = (scope: string) =>
   `gcmsit_sub_${scope.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
+const readIdbSubmissionMarker = (key: string): Promise<boolean> => {
+  return new Promise((resolve) => {
+    try {
+      if (typeof window === 'undefined' || !('indexedDB' in window)) {
+        resolve(false);
+        return;
+      }
+      const req = window.indexedDB.open(VOTE_LOCK_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(VOTE_LOCK_STORE)) {
+          db.createObjectStore(VOTE_LOCK_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction(VOTE_LOCK_STORE, 'readonly');
+          const getReq = tx.objectStore(VOTE_LOCK_STORE).get(key);
+          getReq.onsuccess = () => {
+            db.close();
+            resolve(getReq.result === '1');
+          };
+          getReq.onerror = () => {
+            db.close();
+            resolve(false);
+          };
+        } catch {
+          resolve(false);
+        }
+      };
+      req.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
+const writeIdbSubmissionMarker = (key: string): void => {
+  try {
+    if (typeof window === 'undefined' || !('indexedDB' in window)) return;
+    const req = window.indexedDB.open(VOTE_LOCK_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(VOTE_LOCK_STORE)) {
+        db.createObjectStore(VOTE_LOCK_STORE);
+      }
+    };
+    req.onsuccess = () => {
+      try {
+        const db = req.result;
+        const tx = db.transaction(VOTE_LOCK_STORE, 'readwrite');
+        tx.objectStore(VOTE_LOCK_STORE).put('1', key);
+        tx.oncomplete = () => db.close();
+        tx.onerror = () => db.close();
+      } catch {
+        // ignore IDB errors
+      }
+    };
+  } catch {
+    // ignore IDB errors
+  }
+};
 
 const hasBrowserSubmissionMarker = (scope: string): boolean => {
   const key = getBrowserSubmissionKey(scope);
@@ -66,6 +133,11 @@ const hasBrowserSubmissionMarker = (scope: string): boolean => {
   return false;
 };
 
+const hasBrowserSubmissionMarkerAsync = async (scope: string): Promise<boolean> => {
+  if (hasBrowserSubmissionMarker(scope)) return true;
+  return await readIdbSubmissionMarker(getBrowserSubmissionKey(scope));
+};
+
 const markBrowserSubmission = (scope: string): void => {
   const key = getBrowserSubmissionKey(scope);
   try {
@@ -77,11 +149,13 @@ const markBrowserSubmission = (scope: string): void => {
   }
   try {
     if (typeof document !== 'undefined') {
-      document.cookie = `${key}=1; path=/; max-age=31536000; SameSite=Lax`;
+      const securePart = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${key}=1; path=/; max-age=31536000; SameSite=Lax${securePart}`;
     }
   } catch {
     // ignore cookie errors
   }
+  writeIdbSubmissionMarker(key);
 };
 
 export const DynamicForm: React.FC<DynamicFormProps> = ({
@@ -130,9 +204,17 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     setCheckingStatus(true);
     try {
       const current = getStoredFormSession();
+      const localMarked = await hasBrowserSubmissionMarkerAsync(pollScope);
+      if (localMarked && oneSubmissionPerIp) {
+        // Re-populate any store (cookie / localStorage / IndexedDB) that was individually cleared
+        markBrowserSubmission(pollScope);
+      }
       const headers: Record<string, string> = {};
       if (current?.token) {
         headers['X-Submission-Token'] = current.token;
+      }
+      if (localMarked) {
+        headers['X-Vote-Lock'] = '1';
       }
       const tzParam = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
       const statusUrl = `/api/form-auth/status?scope=${encodeURIComponent(pollScope)}${
@@ -140,7 +222,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       }`;
       const { res } = await smartApiFetch(
         statusUrl,
-        { method: 'GET', headers },
+        { method: 'GET', headers, credentials: 'same-origin' },
         current?.apiBase
       );
       if (!res.ok) return;
@@ -154,9 +236,14 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       if (st) {
         const singleIp = Boolean(st.oneSubmissionPerIp || oneSubmissionPerIp);
         setServerOnePerIp(Boolean(st.oneSubmissionPerIp));
-        setAlreadySubmitted(Boolean(st.alreadySubmitted || (singleIp && hasBrowserSubmissionMarker(pollScope))));
+        const locked = Boolean(st.alreadySubmitted || (singleIp && localMarked));
+        setAlreadySubmitted(locked);
+        if (singleIp && (localMarked || st.browserLocked || st.alreadySubmitted)) {
+          // Self-heal all 3 client stores when server HttpOnly cookie or IP confirms prior submission
+          markBrowserSubmission(pollScope);
+        }
         setVpnBlockedReason(st.vpnBlocked ? st.vpnReason || 'VPN / Proxy detected' : '');
-      } else if (oneSubmissionPerIp && hasBrowserSubmissionMarker(pollScope)) {
+      } else if (oneSubmissionPerIp && localMarked) {
         setAlreadySubmitted(true);
       }
     } catch {
@@ -274,12 +361,20 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     const browserInfo = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     const tzInfo = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
 
+    const localLocked = await hasBrowserSubmissionMarkerAsync(pollScope);
+    const submitHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Submission-Token': token,
+    };
+    if (localLocked && (oneSubmissionPerIp || serverOnePerIp)) {
+      submitHeaders['X-Vote-Lock'] = '1';
+      markBrowserSubmission(pollScope);
+    }
+
     const requestInit: RequestInit = {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Submission-Token': token,
-      },
+      credentials: 'same-origin',
+      headers: submitHeaders,
       body: JSON.stringify({
         answers,
         sessionToken: token,

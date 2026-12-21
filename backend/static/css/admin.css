@@ -967,14 +967,12 @@
       background: rgba(8, 15, 22, 0.96);
       border: 1px solid rgba(22, 255, 141, 0.45);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
-      padding: 0.55rem 0.75rem;
-      min-width: 165px;
-      max-width: 260px;
+      padding: 0.55rem 0.78rem;
+      width: max-content;
+      white-space: nowrap;
       font-family: var(--font-mono);
       font-size: 0.72rem;
       color: #ffffff;
-      word-break: break-word;
-      overflow-wrap: anywhere;
     }
     .gf-country-list,
     .gf-country-sublist {

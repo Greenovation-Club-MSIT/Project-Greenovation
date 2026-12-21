@@ -221,11 +221,22 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
           timezone: tzName,
         };
 
+        const voteKey = `gcmsit_sub_${scope.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        let localLocked = false;
+        try {
+          localLocked =
+            window.localStorage?.getItem(voteKey) === '1' ||
+            document.cookie.split(';').some((c) => c.trim().startsWith(`${voteKey}=1`));
+        } catch {}
+        const verifyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (localLocked) verifyHeaders['X-Vote-Lock'] = '1';
+
         const { res, apiBase: resolvedBase } = await smartApiFetch(
           '/api/form-auth/verify',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            headers: verifyHeaders,
             body: JSON.stringify({
               challengeId,
               turnstileToken,
@@ -315,10 +326,21 @@ export const HumanAuthModal: React.FC<HumanAuthModalProps> = ({
     }, 9000);
 
     try {
+      const voteKey = `gcmsit_sub_${scope.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      let localLocked = false;
+      try {
+        localLocked =
+          window.localStorage?.getItem(voteKey) === '1' ||
+          document.cookie.split(';').some((c) => c.trim().startsWith(`${voteKey}=1`));
+      } catch {}
+      const challengeHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (localLocked) challengeHeaders['X-Vote-Lock'] = '1';
+
       const tzName = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
       const challengeOutcome = await smartApiFetch('/api/form-auth/challenge', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: challengeHeaders,
         body: JSON.stringify({ scope, timezone: tzName }),
         signal: ctrl.signal,
       });
