@@ -110,50 +110,104 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
               </div>
 
               {q.image && (
-                <div className="mb-5">
+                <div className="mb-6 flex justify-center bg-[#050b09] border border-white/10 p-3">
                   <CloudImage
                     src={q.image}
                     alt={q.label}
-                    maxWidth={600}
-                    className="max-h-64 w-auto object-contain rounded border border-white/10"
+                    maxWidth={700}
+                    className="max-h-72 w-auto object-contain"
                   />
                 </div>
               )}
 
-              <div className="space-y-2.5">
-                {q.rankings.map((r) => {
-                  const isFirst = r.rank === 1;
-                  return (
-                    <div
-                      key={r.option}
-                      className={`px-4 py-3 border flex items-center gap-3.5 transition-all ${
-                        isFirst
-                          ? 'border-amber-400/50 bg-amber-400/10'
-                          : 'border-white/10 bg-[#0b1411]'
-                      }`}
-                    >
-                      <span
-                        className="font-mono text-sm font-bold shrink-0 inline-flex items-center gap-1.5 min-w-[44px]"
-                        style={{ color: isFirst ? '#facc15' : 'var(--valo-green, #16ff8d)' }}
-                      >
-                        {isFirst && <Award size={15} />}
-                        #{r.rank}
-                      </span>
-                      {r.image && (
-                        <CloudImage
-                          src={r.image}
-                          alt={r.option}
-                          maxWidth={140}
-                          className="w-10 h-10 object-cover rounded border border-white/15 shrink-0"
-                        />
-                      )}
-                      <span className={`font-display text-sm md:text-base uppercase tracking-wide ${isFirst ? 'font-bold text-white' : 'text-gray-200'}`}>
-                        {r.option}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {(() => {
+                const hasAnyImage = q.rankings.some((r) => Boolean(r.image));
+                return (
+                  <div className="space-y-2.5">
+                    {q.rankings.map((r) => {
+                      const isFirst = r.rank === 1;
+                      const isSecond = r.rank === 2;
+                      const isThird = r.rank === 3;
+                      const rowTone = isFirst
+                        ? 'border-amber-400/60 bg-gradient-to-r from-amber-400/15 via-amber-400/5 to-[#0b1411]'
+                        : isSecond
+                          ? 'border-slate-300/45 bg-gradient-to-r from-slate-300/10 via-slate-300/[0.03] to-[#0b1411]'
+                          : isThird
+                            ? 'border-orange-400/45 bg-gradient-to-r from-orange-400/10 via-orange-400/[0.03] to-[#0b1411]'
+                            : 'border-white/10 bg-[#0b1411] hover:border-valo-green/35';
+                      const rankColor = isFirst
+                        ? '#facc15'
+                        : isSecond
+                          ? '#e2e8f0'
+                          : isThird
+                            ? '#fb923c'
+                            : '#16ff8d';
+
+                      return (
+                        <div
+                          key={r.option}
+                          className={`grid items-center gap-4 px-4 py-3 border transition-colors ${
+                            hasAnyImage
+                              ? 'grid-cols-[64px_64px_minmax(0,1fr)] sm:grid-cols-[72px_84px_minmax(0,1fr)]'
+                              : 'grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[72px_minmax(0,1fr)]'
+                          } ${rowTone}`}
+                        >
+                          <div
+                            className="flex items-center justify-start gap-1.5 font-mono text-sm sm:text-base font-bold tabular-nums whitespace-nowrap"
+                            style={{ color: rankColor }}
+                          >
+                            <span className="w-4 flex items-center justify-center shrink-0">
+                              {isFirst ? (
+                                <Trophy size={15} />
+                              ) : isSecond || isThird ? (
+                                <Award size={15} />
+                              ) : null}
+                            </span>
+                            <span>#{r.rank}</span>
+                          </div>
+
+                          {hasAnyImage && (
+                            <div className="w-16 h-16 sm:w-[84px] sm:h-[84px] bg-[#050b09] border border-white/15 flex items-center justify-center overflow-hidden p-1 shrink-0">
+                              {r.image ? (
+                                <CloudImage
+                                  src={r.image}
+                                  alt={r.option}
+                                  maxWidth={220}
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <span className="font-mono text-[9px] uppercase text-white/25">N/A</span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex flex-col justify-center">
+                            {r.rank <= 3 && (
+                              <span
+                                className="font-mono text-[10px] uppercase tracking-[0.2em] mb-0.5"
+                                style={{ color: rankColor }}
+                              >
+                                {isFirst ? '1st Place' : isSecond ? '2nd Place' : '3rd Place'}
+                              </span>
+                            )}
+                            <span
+                              className={`font-display text-sm sm:text-base md:text-lg uppercase tracking-wide leading-snug break-words ${
+                                isFirst
+                                  ? 'font-bold text-white'
+                                  : isSecond || isThird
+                                    ? 'font-semibold text-gray-100'
+                                    : 'font-medium text-gray-200'
+                              }`}
+                            >
+                              {r.option}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>

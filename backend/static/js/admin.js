@@ -1685,12 +1685,19 @@
     function positionGfPieTooltip(evt, wrap, tooltip) {
       if (!wrap || !tooltip || !evt) return;
       const rect = wrap.getBoundingClientRect();
-      const rawX = (evt.clientX || 0) - rect.left + 12;
-      const rawY = (evt.clientY || 0) - rect.top - 14;
-      const maxX = Math.max(8, wrap.clientWidth - tooltip.offsetWidth - 8);
-      const maxY = Math.max(8, wrap.clientHeight - tooltip.offsetHeight - 8);
-      tooltip.style.left = `${Math.max(8, Math.min(maxX, rawX))}px`;
-      tooltip.style.top = `${Math.max(4, Math.min(maxY, rawY))}px`;
+      const ttW = tooltip.offsetWidth || 0;
+      const ttH = tooltip.offsetHeight || 0;
+      const rawX = (evt.clientX || 0) - rect.left + 14;
+      const rawY = (evt.clientY || 0) - rect.top - ttH - 12;
+      const centeredX = Math.round((wrap.clientWidth - ttW) / 2);
+      const clampedX = ttW + 16 >= wrap.clientWidth
+        ? centeredX
+        : Math.max(8, Math.min(wrap.clientWidth - ttW - 8, rawX));
+      const clampedY = rawY < 4
+        ? Math.min(Math.max(4, wrap.clientHeight - ttH - 4), Math.max(4, (evt.clientY || 0) - rect.top + 16))
+        : rawY;
+      tooltip.style.left = `${clampedX}px`;
+      tooltip.style.top = `${clampedY}px`;
     }
 
     function showGfPieTooltip(evt, sliceEl) {

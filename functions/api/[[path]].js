@@ -96,8 +96,53 @@ const BENIGN_PROXYCHECK_TYPES = new Set([
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Submission-Token",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Submission-Token, X-Vote-Lock",
 };
+
+function getVotedCookieName(scope) {
+  return `gcmsit_voted_${String(scope || "general").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
+
+function parseCookieValue(request, name) {
+  const raw = request.headers.get("Cookie") || "";
+  if (!raw) return "";
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return part.slice(idx + 1).trim();
+    }
+  }
+  return "";
+}
+
+async function hasVotedCookie(request, scope, secret) {
+  const cookieName = getVotedCookieName(scope);
+  const val = parseCookieValue(request, cookieName);
+  if (!val) return false;
+  const payload = await verifySignedPayload(val, secret);
+  return Boolean(payload && payload.typ === "voted_marker" && payload.scope === scope);
+}
+
+async function buildVotedSetCookie(scope, secret, url) {
+  const cookieName = getVotedCookieName(scope);
+  const token = await signPayload(
+    { typ: "voted_marker", scope, iat: Date.now() },
+    secret
+  );
+  const securePart = url?.protocol === "https:" ? "; Secure" : "";
+  return `${cookieName}=${token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${securePart}`;
+}
+
+function hasBrowserVotedLock(request, scope, secret) {
+  // Either a valid server-signed HttpOnly cookie OR the client multi-store healing header
+  return (async () => {
+    if (await hasVotedCookie(request, scope, secret)) return true;
+    const lockHeader = (request.headers.get("X-Vote-Lock") || "").trim();
+    if (lockHeader === "1") return true;
+    return false;
+  })();
+}
 
 function jsonRes(status, payload, extraHeaders = null) {
   return new Response(JSON.stringify(payload), {
@@ -836,11 +881,20 @@ export async function onRequest(context) {
       const sess = await validateEdgeSessionToken(request, env, url, rawToken, uaHash);
 
       let scopeState = null;
+      const statusExtraHeaders = { "X-Edge-Handled": "1" };
       if (scope) {
         const policy = await readEdgeFormPolicy(env, url, scope);
-        const alreadySubmitted = policy.oneSubmissionPerIp
-          ? await checkGlobalIpSubmitted(env, request, url, scope, clientIp)
+        const cookieLocked = policy.oneSubmissionPerIp
+          ? await hasBrowserVotedLock(request, scope, secret)
           : false;
+        const ipLocked = policy.oneSubmissionPerIp
+          ? (cookieLocked || (await checkGlobalIpSubmitted(env, request, url, scope, clientIp)))
+          : false;
+        const alreadySubmitted = Boolean(cookieLocked || ipLocked);
+        if (policy.oneSubmissionPerIp && alreadySubmitted) {
+          // Self-heal HttpOnly cookie whenever IP or surviving client store confirms prior vote
+          statusExtraHeaders["Set-Cookie"] = await buildVotedSetCookie(scope, secret, url);
+        }
         let vpnBlocked = false;
         let vpnReason = "";
         if (policy.blockVpn) {
@@ -853,6 +907,7 @@ export async function onRequest(context) {
           oneSubmissionPerIp: policy.oneSubmissionPerIp,
           blockVpn: policy.blockVpn,
           alreadySubmitted,
+          browserLocked: cookieLocked,
           vpnBlocked,
           vpnReason,
         };
@@ -867,7 +922,7 @@ export async function onRequest(context) {
           remainingSeconds: expMs ? Math.max(0, Math.floor((expMs - Date.now()) / 1000)) : 0,
           scopeState,
         },
-        { "X-Edge-Handled": "1" }
+        statusExtraHeaders
       );
     }
 
@@ -915,16 +970,22 @@ export async function onRequest(context) {
         }
       }
 
-      if (policy.oneSubmissionPerIp && (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
-        return jsonRes(
-          409,
-          {
-            error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
-            code: "DUPLICATE_IP_SUBMISSION",
-            status: 409,
-          },
-          { "X-Edge-Handled": "1" }
-        );
+      if (policy.oneSubmissionPerIp) {
+        const cookieLocked = await hasBrowserVotedLock(request, scope, secret);
+        if (cookieLocked || (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
+          const setCookie = await buildVotedSetCookie(scope, secret, url);
+          return jsonRes(
+            409,
+            {
+              error: cookieLocked
+                ? "A submission from this browser has already been recorded for this form."
+                : "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
+              code: "DUPLICATE_IP_SUBMISSION",
+              status: 409,
+            },
+            { "X-Edge-Handled": "1", "Set-Cookie": setCookie }
+          );
+        }
       }
 
       const cid = randomHex(16);
@@ -1030,16 +1091,22 @@ export async function onRequest(context) {
           );
         }
       }
-      if (policy.oneSubmissionPerIp && (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
-        return jsonRes(
-          409,
-          {
-            error: "Only 1 submission per IP address is allowed for this form.",
-            code: "DUPLICATE_IP_SUBMISSION",
-            status: 409,
-          },
-          { "X-Edge-Handled": "1" }
-        );
+      if (policy.oneSubmissionPerIp) {
+        const cookieLocked = await hasBrowserVotedLock(request, scope, secret);
+        if (cookieLocked || (await checkGlobalIpSubmitted(env, request, url, scope, clientIp))) {
+          const setCookie = await buildVotedSetCookie(scope, secret, url);
+          return jsonRes(
+            409,
+            {
+              error: cookieLocked
+                ? "A submission from this browser has already been recorded for this form."
+                : "Only 1 submission per IP address is allowed for this form.",
+              code: "DUPLICATE_IP_SUBMISSION",
+              status: 409,
+            },
+            { "X-Edge-Handled": "1", "Set-Cookie": setCookie }
+          );
+        }
       }
 
       const ch = await verifySignedPayload(challengeStr, secret);
@@ -1225,16 +1292,22 @@ export async function onRequest(context) {
             );
           }
         }
-        if (policy.oneSubmissionPerIp && (await hasEdgeIpSubmitted(scope, clientIp))) {
-          return jsonRes(
-            409,
-            {
-              error: "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
-              code: "DUPLICATE_IP_SUBMISSION",
-              status: 409,
-            },
-            { "X-Edge-Handled": "1" }
-          );
+        if (policy.oneSubmissionPerIp) {
+          const cookieLocked = await hasBrowserVotedLock(request, scope, secret);
+          if (cookieLocked || (await hasEdgeIpSubmitted(scope, clientIp))) {
+            const setCookie = await buildVotedSetCookie(scope, secret, url);
+            return jsonRes(
+              409,
+              {
+                error: cookieLocked
+                  ? "A submission from this browser has already been recorded for this form."
+                  : "Only 1 submission per IP address is allowed for this form. A submission from your IP has already been recorded.",
+                code: "DUPLICATE_IP_SUBMISSION",
+                status: 409,
+              },
+              { "X-Edge-Handled": "1", "Set-Cookie": setCookie }
+            );
+          }
         }
       } else if (!backendBase) {
         return jsonRes(404, { error: "Form not found.", status: 404 }, { "X-Edge-Handled": "1" });
@@ -1261,6 +1334,14 @@ export async function onRequest(context) {
         if (backendRes && backendRes.status < 502) {
           if ((backendRes.status === 201 || backendRes.status === 409) && policy.oneSubmissionPerIp) {
             await markEdgeIpSubmitted(scope, clientIp);
+            const setCookie = await buildVotedSetCookie(scope, secret, url);
+            const outHeaders = new Headers(backendRes.headers);
+            outHeaders.append("Set-Cookie", setCookie);
+            return new Response(backendRes.body, {
+              status: backendRes.status,
+              statusText: backendRes.statusText,
+              headers: outHeaders,
+            });
           }
           return backendRes;
         }
@@ -1272,8 +1353,10 @@ export async function onRequest(context) {
         try {
           const hookRes = await submitToAppsScript(destUrl, request, url, clientIp, userAgent, policy.formFields, answers, body);
           if (hookRes.ok) {
+            const extra = { "X-Edge-Handled": "1" };
             if (policy.oneSubmissionPerIp) {
               await markEdgeIpSubmitted(scope, clientIp);
+              extra["Set-Cookie"] = await buildVotedSetCookie(scope, secret, url);
             }
             return jsonRes(
               201,
@@ -1282,7 +1365,7 @@ export async function onRequest(context) {
                 storage: "apps_script",
                 message: "Submitted directly to Google Sheets.",
               },
-              { "X-Edge-Handled": "1" }
+              extra
             );
           }
         } catch {}
