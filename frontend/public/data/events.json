@@ -98,7 +98,7 @@
       "oneSubmissionPerIp": true,
       "blockVpn": true,
       "showResultsAfterEnd": false,
-      "resultsPublished": false,
+      "resultsPublished": true,
       "formFields": [
         {
           "id": "q_1797503899100_965",
@@ -192,7 +192,8 @@
           "options": [],
           "optionImages": {}
         }
-      ]
+      ],
+      "resultsPublishedAt": "2026-12-22T11:35:33.979250+00:00"
     },
     "id": "e_1797175247283"
   }
