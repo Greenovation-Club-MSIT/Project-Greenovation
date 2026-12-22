@@ -88,7 +88,7 @@
     "registerButtonLabel": "Voting for Popular Choice Award",
     "redirectUrl": "",
     "startTime": 1797521400,
-    "endTime": 1797764400,
+    "endTime": 1797937800,
     "hasForm": true,
     "formConfig": {
       "heading": "VOTE FOR POPULAR CHOICE AWARD",
@@ -98,7 +98,7 @@
       "oneSubmissionPerIp": true,
       "blockVpn": true,
       "showResultsAfterEnd": false,
-      "resultsPublished": true,
+      "resultsPublished": false,
       "formFields": [
         {
           "id": "q_1797503899100_965",
@@ -192,8 +192,7 @@
           "options": [],
           "optionImages": {}
         }
-      ],
-      "resultsPublishedAt": "2026-12-21T11:18:38.711235+00:00"
+      ]
     },
     "id": "e_1797175247283"
   }
