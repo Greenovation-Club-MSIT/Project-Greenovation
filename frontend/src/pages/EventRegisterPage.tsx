@@ -47,7 +47,7 @@ export const EventRegisterPage: React.FC = () => {
 
   return (
     <div className="pt-20 lg:pt-24 min-h-screen pb-24">
-      <div className="container mx-auto px-6 max-w-4xl">
+      <div className="container mx-auto px-3 sm:px-6 max-w-4xl">
         <Link
           to="/events"
           onClick={() => void terminateFormSession('leave')}
@@ -77,7 +77,7 @@ export const EventRegisterPage: React.FC = () => {
             </Link>
           </div>
         ) : showEndedResults && event ? (
-          <div className="bg-[#0b1411] p-8 md:p-12 clip-path-valo valo-border">
+          <div className="bg-[#0b1411] p-4 sm:p-8 md:p-12 clip-path-valo valo-border overflow-hidden">
             <FormResultsViewer
               scope={`events:${event.id}`}
               fallbackTitle={event.formConfig?.heading || event.title}

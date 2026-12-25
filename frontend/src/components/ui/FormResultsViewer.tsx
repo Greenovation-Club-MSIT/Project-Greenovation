@@ -112,40 +112,40 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
   }
 
   return (
-    <div className="space-y-8 text-left">
-      <div className="pb-5 border-b border-white/10">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-valo-green mb-1">
-          <Trophy size={13} />
+    <div className="space-y-6 sm:space-y-8 text-left min-w-0 overflow-hidden">
+      <div className="pb-4 sm:pb-5 border-b border-white/10">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-valo-green mb-1">
+          <Trophy size={13} className="shrink-0" />
           <span>// OFFICIAL FINAL RANKINGS</span>
         </span>
-        <h3 className="text-2xl md:text-3xl font-display font-bold uppercase tracking-tight text-white">
+        <h3 className="text-xl sm:text-2xl md:text-3xl font-display font-bold uppercase tracking-tight text-white break-words">
           {data.heading || fallbackTitle || 'Published Standings'}
         </h3>
       </div>
 
       {data.questions.length === 0 ? (
-        <div className="p-8 border border-white/10 bg-[#08100d] text-center font-mono text-xs text-gray-400">
+        <div className="p-6 sm:p-8 border border-white/10 bg-[#08100d] text-center font-mono text-xs text-gray-400">
           No poll rankings are available for this event.
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6">
           {data.questions.map((q) => (
-            <div key={q.id} className="p-6 border border-valo-green/25 bg-[#08100d]">
-              <div className="mb-5">
+            <div key={q.id} className="p-3.5 sm:p-6 border border-valo-green/25 bg-[#08100d] min-w-0">
+              <div className="mb-4 sm:mb-5">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-valo-green mb-1">
-                  <Trophy size={12} />
+                  <Trophy size={12} className="shrink-0" />
                   <span>{q.isPoll ? 'Final Poll Standings' : 'Final Standings'}</span>
                 </span>
-                <h4 className="text-lg md:text-xl font-display font-bold text-white">{q.label}</h4>
+                <h4 className="text-base sm:text-lg md:text-xl font-display font-bold text-white break-words">{q.label}</h4>
               </div>
 
               {q.image && (
-                <div className="mb-6 flex justify-center bg-[#050b09] border border-white/10 p-3">
+                <div className="mb-4 sm:mb-6 flex justify-center bg-[#050b09] border border-white/10 p-2 sm:p-3">
                   <CloudImage
                     src={q.image}
                     alt={q.label}
                     maxWidth={700}
-                    className="max-h-72 w-auto object-contain"
+                    className="max-h-56 sm:max-h-72 w-auto max-w-full object-contain"
                   />
                 </div>
               )}
@@ -154,7 +154,7 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
                 const hasAnyImage = q.rankings.some((r) => Boolean(r.image));
                 const hasCounts = q.rankings.some((r) => typeof r.count === 'number');
                 return (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 sm:space-y-3">
                     {q.rankings.map((r) => {
                       const isFirst = r.rank === 1;
                       const isSecond = r.rank === 2;
@@ -173,83 +173,155 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
                           : isThird
                             ? '#fb923c'
                             : '#16ff8d';
-                      const gridCols = hasAnyImage
+                      const placeLabel = isFirst ? '1st Place' : isSecond ? '2nd Place' : isThird ? '3rd Place' : '';
+                      const desktopGridCols = hasAnyImage
                         ? hasCounts
-                          ? 'grid-cols-[64px_64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_84px_minmax(0,1fr)_96px]'
-                          : 'grid-cols-[64px_64px_minmax(0,1fr)] sm:grid-cols-[72px_84px_minmax(0,1fr)]'
+                          ? 'sm:grid-cols-[72px_84px_minmax(0,1fr)_96px]'
+                          : 'sm:grid-cols-[72px_84px_minmax(0,1fr)]'
                         : hasCounts
-                          ? 'grid-cols-[64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_minmax(0,1fr)_96px]'
-                          : 'grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[72px_minmax(0,1fr)]';
+                          ? 'sm:grid-cols-[72px_minmax(0,1fr)_96px]'
+                          : 'sm:grid-cols-[72px_minmax(0,1fr)]';
 
                       return (
                         <div
                           key={r.option}
-                          className={`grid items-center gap-3 sm:gap-4 px-4 py-3 border transition-colors ${gridCols} ${rowTone}`}
+                          className={`border transition-colors min-w-0 px-3 py-2.5 sm:px-4 sm:py-3 ${rowTone}`}
                         >
-                          <div
-                            className="flex items-center justify-start gap-1.5 font-mono text-sm sm:text-base font-bold tabular-nums whitespace-nowrap"
-                            style={{ color: rankColor }}
-                          >
-                            <span className="w-4 flex items-center justify-center shrink-0">
-                              {isFirst ? (
-                                <Trophy size={15} />
-                              ) : isSecond || isThird ? (
-                                <Award size={15} />
-                              ) : null}
-                            </span>
-                            <span>#{r.rank}</span>
-                          </div>
-
-                          {hasAnyImage && (
-                            <div className="w-16 h-16 sm:w-[84px] sm:h-[84px] bg-[#050b09] border border-white/15 flex items-center justify-center overflow-hidden p-1 shrink-0">
-                              {r.image ? (
-                                <CloudImage
-                                  src={r.image}
-                                  alt={r.option}
-                                  maxWidth={220}
-                                  className="w-full h-full object-contain"
-                                />
-                              ) : (
-                                <span className="font-mono text-[9px] uppercase text-white/25">N/A</span>
+                          {/* Mobile stacked card (< sm): full-width readable title, aligned thumbnail & clear vote badge */}
+                          <div className="sm:hidden space-y-2.5 min-w-0">
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="inline-flex items-center gap-1 font-mono text-sm font-bold tabular-nums whitespace-nowrap shrink-0"
+                                  style={{ color: rankColor }}
+                                >
+                                  {isFirst ? (
+                                    <Trophy size={14} className="shrink-0" />
+                                  ) : isSecond || isThird ? (
+                                    <Award size={14} className="shrink-0" />
+                                  ) : null}
+                                  #{r.rank}
+                                </span>
+                                {placeLabel && (
+                                  <span
+                                    className="font-mono text-[9px] uppercase tracking-[0.16em] truncate"
+                                    style={{ color: rankColor }}
+                                  >
+                                    {placeLabel}
+                                  </span>
+                                )}
+                              </div>
+                              {hasCounts && typeof r.count === 'number' && (
+                                <span
+                                  className="inline-flex items-baseline gap-1 font-mono px-2 py-0.5 bg-black/40 border border-white/10 shrink-0 whitespace-nowrap"
+                                  style={{ color: r.rank <= 3 ? rankColor : '#16ff8d' }}
+                                >
+                                  <strong className="text-sm font-bold tabular-nums leading-none">{r.count}</strong>
+                                  <span className="text-[9px] uppercase tracking-[0.12em] text-white/55">
+                                    {r.count === 1 ? 'vote' : 'votes'}
+                                  </span>
+                                </span>
                               )}
                             </div>
-                          )}
 
-                          <div className="min-w-0 flex flex-col justify-center">
-                            {r.rank <= 3 && (
-                              <span
-                                className="font-mono text-[10px] uppercase tracking-[0.2em] mb-0.5"
-                                style={{ color: rankColor }}
-                              >
-                                {isFirst ? '1st Place' : isSecond ? '2nd Place' : '3rd Place'}
-                              </span>
-                            )}
-                            <span
-                              className={`font-display text-sm sm:text-base md:text-lg uppercase tracking-wide leading-snug break-words ${
-                                isFirst
-                                  ? 'font-bold text-white'
-                                  : isSecond || isThird
-                                    ? 'font-semibold text-gray-100'
-                                    : 'font-medium text-gray-200'
-                              }`}
-                            >
-                              {r.option}
-                            </span>
+                            <div className="flex items-center gap-3 min-w-0">
+                              {hasAnyImage && (
+                                <div className="w-16 h-16 bg-[#050b09] border border-white/15 flex items-center justify-center overflow-hidden p-1 shrink-0">
+                                  {r.image ? (
+                                    <CloudImage
+                                      src={r.image}
+                                      alt={r.option}
+                                      maxWidth={220}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  ) : (
+                                    <span className="font-mono text-[9px] uppercase text-white/25">N/A</span>
+                                  )}
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <span
+                                  className={`block font-display text-sm uppercase tracking-wide leading-snug break-words ${
+                                    isFirst
+                                      ? 'font-bold text-white'
+                                      : isSecond || isThird
+                                        ? 'font-semibold text-gray-100'
+                                        : 'font-medium text-gray-200'
+                                  }`}
+                                >
+                                  {r.option}
+                                </span>
+                              </div>
+                            </div>
                           </div>
 
-                          {hasCounts && typeof r.count === 'number' && (
-                            <div className="flex flex-col items-end justify-center text-right shrink-0 pl-2">
-                              <span
-                                className="font-mono text-base sm:text-lg font-bold tabular-nums leading-none"
-                                style={{ color: r.rank <= 3 ? rankColor : '#16ff8d' }}
-                              >
-                                {r.count}
+                          {/* Tablet & desktop aligned 4-column grid (>= sm) */}
+                          <div className={`hidden sm:grid items-center gap-4 ${desktopGridCols}`}>
+                            <div
+                              className="flex items-center justify-start gap-1.5 font-mono text-base font-bold tabular-nums whitespace-nowrap"
+                              style={{ color: rankColor }}
+                            >
+                              <span className="w-4 flex items-center justify-center shrink-0">
+                                {isFirst ? (
+                                  <Trophy size={15} />
+                                ) : isSecond || isThird ? (
+                                  <Award size={15} />
+                                ) : null}
                               </span>
-                              <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-white/45 mt-1">
-                                {r.count === 1 ? 'vote' : 'votes'}
+                              <span>#{r.rank}</span>
+                            </div>
+
+                            {hasAnyImage && (
+                              <div className="w-[84px] h-[84px] bg-[#050b09] border border-white/15 flex items-center justify-center overflow-hidden p-1 shrink-0">
+                                {r.image ? (
+                                  <CloudImage
+                                    src={r.image}
+                                    alt={r.option}
+                                    maxWidth={220}
+                                    className="w-full h-full object-contain"
+                                  />
+                                ) : (
+                                  <span className="font-mono text-[9px] uppercase text-white/25">N/A</span>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="min-w-0 flex flex-col justify-center">
+                              {placeLabel && (
+                                <span
+                                  className="font-mono text-[10px] uppercase tracking-[0.2em] mb-0.5"
+                                  style={{ color: rankColor }}
+                                >
+                                  {placeLabel}
+                                </span>
+                              )}
+                              <span
+                                className={`font-display text-base md:text-lg uppercase tracking-wide leading-snug break-words ${
+                                  isFirst
+                                    ? 'font-bold text-white'
+                                    : isSecond || isThird
+                                      ? 'font-semibold text-gray-100'
+                                      : 'font-medium text-gray-200'
+                                }`}
+                              >
+                                {r.option}
                               </span>
                             </div>
-                          )}
+
+                            {hasCounts && typeof r.count === 'number' && (
+                              <div className="flex flex-col items-end justify-center text-right shrink-0 pl-2">
+                                <span
+                                  className="font-mono text-lg font-bold tabular-nums leading-none"
+                                  style={{ color: r.rank <= 3 ? rankColor : '#16ff8d' }}
+                                >
+                                  {r.count}
+                                </span>
+                                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45 mt-1">
+                                  {r.count === 1 ? 'vote' : 'votes'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
