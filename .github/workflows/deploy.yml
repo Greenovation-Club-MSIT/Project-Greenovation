@@ -72,3 +72,24 @@ jobs:
         env:
           PROJECT_NAME: ${{ inputs.target == 'prod' && 'greenovationclubmsit' || 'testenvironmentgcmsit' }}
         run: npx --prefix frontend wrangler pages deploy frontend/dist --project-name "$PROJECT_NAME" --branch main
+
+      - name: Notify IndexNow (Production only)
+        if: ${{ inputs.target == 'prod' }}
+        continue-on-error: true
+        run: |
+          curl -fsS -X POST "https://api.indexnow.org/indexnow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{
+              "host": "greenovationclubmsit.pages.dev",
+              "key": "7bd1d568586247539b6de1e833a7a76f",
+              "keyLocation": "https://greenovationclubmsit.pages.dev/7bd1d568586247539b6de1e833a7a76f.txt",
+              "urlList": [
+                "https://greenovationclubmsit.pages.dev/",
+                "https://greenovationclubmsit.pages.dev/events",
+                "https://greenovationclubmsit.pages.dev/achievements",
+                "https://greenovationclubmsit.pages.dev/members",
+                "https://greenovationclubmsit.pages.dev/gallery",
+                "https://greenovationclubmsit.pages.dev/register",
+                "https://greenovationclubmsit.pages.dev/contact"
+              ]
+            }' && echo "IndexNow ping submitted."

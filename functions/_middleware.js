@@ -1,4 +1,5 @@
 const PROD_HOST = "greenovationclubmsit.pages.dev";
+const INDEXNOW_KEY = "7bd1d568586247539b6de1e833a7a76f";
 
 const LLMS_TXT = `# Greenovation Club MSIT
 
@@ -66,6 +67,27 @@ export async function onRequest(context) {
         "Content-Type": "text/plain; charset=utf-8",
         "X-Robots-Tag": "noindex, nofollow, noarchive",
         "Cache-Control": "public, max-age=3600",
+      },
+    });
+  }
+
+  // Serve IndexNow verification key file ONLY on production (never on test/preview hosts)
+  if (url.pathname === `/${INDEXNOW_KEY}.txt`) {
+    if (!isProd) {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "X-Robots-Tag": "noindex, nofollow, noarchive",
+        },
+      });
+    }
+    return new Response(INDEXNOW_KEY, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
