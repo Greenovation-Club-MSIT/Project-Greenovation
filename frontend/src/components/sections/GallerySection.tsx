@@ -381,6 +381,7 @@ export const GallerySection: React.FC = () => {
             title="Publications" 
             subtitle="Annual Magazines" 
             icon={BookOpen}
+            as="h1"
           />
 
           {/* Universal Responsive Magazine Showcase: Phone, Tablet, PC & Large Displays */}

@@ -117,13 +117,14 @@ export const MembersSection: React.FC = () => {
           title="The Vanguard" 
           subtitle="Club Personnel" 
           icon={Users}
+          as="h1"
         />
 
         <div className="mb-24">
           <div className="flex items-center gap-6 py-6 mb-10">
-            <h3 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
+            <h2 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
               Tier 1: Core Command
-            </h3>
+            </h2>
             <div className="flex-1 h-[1px] bg-gradient-to-r from-valo-green/30 to-transparent" />
           </div>
           <div className="flex flex-wrap justify-center gap-3 sm:gap-6 md:gap-10">
@@ -137,9 +138,9 @@ export const MembersSection: React.FC = () => {
 
         <div className="mb-24">
           <div className="flex items-center gap-6 py-6 mb-10">
-            <h3 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
+            <h2 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
               Tier 2: Advisory Unit
-            </h3>
+            </h2>
             <div className="flex-1 h-[1px] bg-gradient-to-r from-valo-green/30 to-transparent" />
           </div>
           <div className="flex flex-wrap justify-center gap-3 sm:gap-6 md:gap-10">
@@ -153,9 +154,9 @@ export const MembersSection: React.FC = () => {
 
         <div className="mb-24">
           <div className="flex items-center gap-6 py-6 mb-10">
-            <h3 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
+            <h2 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
               Tier 3: Executive Unit
-            </h3>
+            </h2>
             <div className="flex-1 h-[1px] bg-gradient-to-r from-valo-green/30 to-transparent" />
           </div>
           <div className="flex flex-wrap justify-center gap-3 sm:gap-6 md:gap-10">
@@ -170,9 +171,9 @@ export const MembersSection: React.FC = () => {
         {pastMembers.length > 0 && (
           <div className="mb-24">
             <div className="flex items-center gap-6 py-6 mb-10">
-              <h3 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
+              <h2 className="text-xl md:text-2xl font-display font-bold tracking-[0.2em] uppercase text-valo-green/90">
                 Legacy: Past Members
-              </h3>
+              </h2>
               <div className="flex-1 h-[1px] bg-gradient-to-r from-valo-green/30 to-transparent" />
             </div>
             <div className="flex flex-wrap justify-center gap-3 sm:gap-6 md:gap-10">

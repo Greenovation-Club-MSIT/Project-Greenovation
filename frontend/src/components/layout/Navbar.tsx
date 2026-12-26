@@ -7,12 +7,13 @@ import { CloudImage } from '../ui/CloudImage';
 const NavIcon = ({ icon: Icon, href, tooltip, isActive }: { icon: any, href: string, tooltip: string, isActive?: boolean }) => (
   <Link 
     to={href} 
-    data-tooltip={tooltip} 
+    data-tooltip={tooltip}
+    aria-label={tooltip}
     className={`flex items-center justify-center w-14 h-full transition-all relative group hover:scale-105 ${
       isActive ? 'text-valo-green bg-valo-green/10' : 'text-[#ece8e1]/70 hover:text-white hover:bg-white/5'
     }`}
   >
-    <Icon size={22} strokeWidth={2} className={`transition-transform ${isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(22,255,141,0.6)]' : 'group-hover:scale-110'}`} />
+    <Icon size={22} strokeWidth={2} aria-hidden="true" className={`transition-transform ${isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(22,255,141,0.6)]' : 'group-hover:scale-110'}`} />
     {/* Bottom underline */}
     <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-valo-green transition-transform origin-center ${
       isActive ? 'scale-x-100 shadow-[0_0_8px_#16ff8d]' : 'scale-x-0 group-hover:scale-x-100'
@@ -59,6 +60,7 @@ export const Navbar: React.FC = () => {
     <>
       {/* Desktop Navigation Bar (hidden on mobile/tablet below lg) */}
       <nav
+        aria-label="Primary Navigation"
         className={`hidden lg:block fixed left-1/2 -translate-x-1/2 w-[95%] max-w-5xl z-50 transition-all duration-300 h-[56px] ${
           isVisible ? 'top-0' : '-top-20'
         } ${
@@ -108,7 +110,10 @@ export const Navbar: React.FC = () => {
           <div className="w-8 h-8 rounded-full bg-white p-0.5 border border-valo-green/60 shadow-[0_0_8px_rgba(22,255,141,0.4)] flex items-center justify-center shrink-0">
             <CloudImage
               src="/assets/favicon.png"
-              alt="Greenovation Logo"
+              alt="Greenovation Club MSIT logo"
+              width={32}
+              height={32}
+              loading="eager"
               maxWidth={128}
               showLoader={false}
               className="w-full h-full object-contain"

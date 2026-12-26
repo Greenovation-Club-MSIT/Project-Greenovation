@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /events/*/register
+
+Sitemap: https://greenovationclubmsit.pages.dev/sitemap.xml
+

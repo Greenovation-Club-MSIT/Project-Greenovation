@@ -7,6 +7,7 @@ import { BackgroundParticles } from './components/layout/BackgroundParticles';
 import { initGlobalGlitchHover } from './utils/glitchHover';
 import { initCloudinaryConfig } from './utils/cloudinary';
 import { initSubmissionAuthLifecycle } from './utils/submissionAuth';
+import { RouteSeo } from './utils/seo';
 
 // Pages
 import { HomePage } from './pages/HomePage';
@@ -183,6 +184,7 @@ export default function App() {
 
   return (
     <Router>
+      <RouteSeo />
       <ScrollToTop />
       <div className="min-h-screen selection:bg-valo-green selection:text-valo-bg flex flex-col relative">
         <BackgroundParticles />

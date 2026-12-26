@@ -13,6 +13,7 @@ export interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElemen
   cloudinaryQuality?: CloudinaryTransformOptions['quality'];
   showLoader?: boolean;
   showLoaderLabel?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 /**
@@ -27,6 +28,9 @@ export const CloudImage: React.FC<CloudImageProps> = ({
   showLoader = true,
   showLoaderLabel,
   className = '',
+  loading = 'lazy',
+  decoding = 'async',
+  fetchPriority,
   onLoad,
   onError,
   ...rest
@@ -127,6 +131,9 @@ export const CloudImage: React.FC<CloudImageProps> = ({
       <img
         ref={imgRef}
         src={resolvedSrc}
+        loading={loading}
+        decoding={decoding}
+        {...(fetchPriority ? { fetchPriority } : {})}
         onLoad={handleLoad}
         onError={handleError}
         className={`${className}${showLoader && isLoading ? ' opacity-0' : ''}`}

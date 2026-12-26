@@ -62,6 +62,7 @@ export const EventRegisterPage: React.FC = () => {
           title={event ? event.title : 'Event Registration'}
           subtitle=""
           icon={Calendar}
+          as="h1"
         />
 
         {loading ? (

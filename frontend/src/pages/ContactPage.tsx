@@ -16,13 +16,14 @@ export const ContactPage: React.FC = () => {
           title="Comms Relay" 
           subtitle="Contact Us" 
           icon={MessageSquare}
+          as="h1"
         />
         
         <div className="grid md:grid-cols-2 gap-12 mt-12">
           <div className="bg-valo-dark/50 p-8 pr-12 md:p-8 clip-path-valo valo-border">
-            <h3 className="text-2xl font-display font-bold uppercase tracking-widest text-valo-green mb-8">
+            <h2 className="text-2xl font-display font-bold uppercase tracking-widest text-valo-green mb-8">
               Headquarters
-            </h3>
+            </h2>
             
             <div className="space-y-6">
               <div className="flex items-start gap-4">
@@ -55,9 +56,9 @@ export const ContactPage: React.FC = () => {
                {`// DIGITAL_RELAYS\nSTATUS: ACTIVE`}
              </div>
              <div>
-               <h3 className="text-2xl font-display font-bold uppercase tracking-widest text-valo-green mb-8">
+               <h2 className="text-2xl font-display font-bold uppercase tracking-widest text-valo-green mb-8">
                  Digital Channels
-               </h3>
+               </h2>
                
                <div className="space-y-6">
                  <div className="flex items-start gap-4">

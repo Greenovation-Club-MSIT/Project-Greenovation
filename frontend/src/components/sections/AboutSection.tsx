@@ -30,12 +30,14 @@ export const AboutSection: React.FC = () => {
           </div>
           <div className="relative group">
             <div className="absolute inset-0 bg-valo-green/10 clip-path-valo blur-3xl group-hover:bg-valo-green/20 transition-all" />
-            <div className="relative bg-valo-dark p-2 clip-path-valo valo-border overflow-hidden">
+            <div className="relative bg-valo-dark p-2 clip-path-valo valo-border overflow-hidden aspect-[4/3]">
               <CloudImage
                 src="/images/gallery/gallery-04.jpeg"
+                width={1200}
+                height={900}
                 maxWidth={1200}
                 className="w-full h-full object-cover clip-path-valo transition-transform duration-700 ease-out group-hover:scale-105"
-                alt="Greenovation Initiatives"
+                alt="Greenovation Club MSIT students leading sustainability and eco-innovation initiatives in Kolkata"
                 referrerPolicy="no-referrer"
               />
             </div>
