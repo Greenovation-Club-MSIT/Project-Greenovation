@@ -12,7 +12,7 @@ export const Footer: React.FC = () => {
   return (
     <footer id="contact" className="bg-valo-bg pt-24 pb-12 relative overflow-hidden">
       {/* Visual background details */}
-      <div className="absolute bottom-0 right-0 p-12 opacity-5 pointer-events-none select-none font-mono text-8xl md:text-[180px] font-bold text-white/10 italic leading-none">
+      <div aria-hidden="true" className="absolute bottom-0 right-0 p-12 opacity-5 pointer-events-none select-none font-mono text-8xl md:text-[180px] font-bold text-white/10 italic leading-none">
         GREEN
       </div>
 
@@ -55,7 +55,7 @@ export const Footer: React.FC = () => {
 
           <div className="flex md:justify-center">
             <div className="text-left">
-              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/40 mb-8">Navigation</h2>
+              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/50 mb-8">Navigation</h2>
               <ul className="space-y-4">
                 {[
                   { name: 'Missions', href: '/events'},
@@ -76,12 +76,12 @@ export const Footer: React.FC = () => {
 
           <div className="flex flex-col justify-between h-full">
             <div>
-              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/40 mb-8">Base Coordinates</h2>
+              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/50 mb-8">Base Coordinates</h2>
               <ul className="space-y-6">
                 <li className="flex items-start gap-4">
                   <Mail size={18} className="text-valo-green mt-1 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-mono text-white/40 uppercase mb-1">Email</p>
+                    <p className="text-[10px] font-mono text-white/50 uppercase mb-1">Email</p>
                     <a 
                       href={`mailto:${contact.email}`} 
                       target="_blank" 
@@ -96,7 +96,7 @@ export const Footer: React.FC = () => {
                   <li className="flex items-start gap-4">
                     <MapPin size={18} className="text-valo-green mt-1 shrink-0" />
                     <div>
-                      <p className="text-[10px] font-mono text-white/40 uppercase mb-1">HQ Address</p>
+                      <p className="text-[10px] font-mono text-white/50 uppercase mb-1">HQ Address</p>
                       <p className="font-sans font-medium text-xs sm:text-sm text-white/90">
                         {contact.location}
                       </p>

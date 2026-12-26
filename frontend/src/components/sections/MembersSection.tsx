@@ -35,7 +35,11 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, hideDetails }) =
         <CloudImage 
           src={member.image} 
           alt={member.name}
-          maxWidth={700}
+          width={400}
+          height={400}
+          maxWidth={400}
+          srcSetWidths={[200, 320, 400]}
+          sizes="(max-width: 639px) 33vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw"
           className="w-full h-full object-cover transition-all duration-500"
           referrerPolicy="no-referrer"
         />
@@ -43,9 +47,9 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, hideDetails }) =
       </div>
 
       <div className="mt-2 sm:mt-6 flex flex-col flex-1">
-        <h4 className="text-xs sm:text-lg md:text-xl font-display font-bold uppercase tracking-tight mb-0.5 sm:mb-1 break-words group-hover:text-valo-green transition-colors min-h-[2rem] sm:min-h-[3.25rem] flex items-start">
+        <h3 className="text-xs sm:text-lg md:text-xl font-display font-bold uppercase tracking-tight mb-0.5 sm:mb-1 break-words group-hover:text-valo-green transition-colors min-h-[2rem] sm:min-h-[3.25rem] flex items-start">
           {member.name}
-        </h4>
+        </h3>
         {!hideDetails && (
           <div className="flex flex-col sm:flex-row justify-between sm:items-center mt-auto pt-1 sm:pt-2 min-h-[36px] sm:min-h-[44px]">
             <div className="flex flex-col justify-center sm:pr-2 min-h-[28px] sm:min-h-[34px]">

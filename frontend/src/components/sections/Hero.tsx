@@ -124,7 +124,9 @@ export const Hero: React.FC = () => {
                 height={500}
                 loading="eager"
                 fetchPriority="high"
-                maxWidth={900}
+                maxWidth={500}
+                srcSetWidths={[360, 500]}
+                sizes="360px"
                 showLoader={false}
                 className="w-[calc(100%-17px)] h-[calc(100%-17px)] relative translate-y-[5px] translate-x-[1px] object-contain scale-[1.18] hover:scale-[1.28] transition-transform duration-500"
                 alt="Greenovation Club MSIT — Official Sustainability Club Logo"
@@ -148,7 +150,9 @@ export const Hero: React.FC = () => {
                 width={96}
                 height={96}
                 loading="eager"
-                maxWidth={300}
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="SwitchOn Foundation Sustainability Partner Logo"
@@ -172,7 +176,9 @@ export const Hero: React.FC = () => {
                 width={96}
                 height={96}
                 loading="eager"
-                maxWidth={300}
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="Institution's Innovation Council (IIC) MSIT Logo"
@@ -196,7 +202,9 @@ export const Hero: React.FC = () => {
                 width={96}
                 height={96}
                 loading="eager"
-                maxWidth={300}
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="Meghnad Saha Institute of Technology (MSIT) Kolkata Logo"
@@ -220,7 +228,9 @@ export const Hero: React.FC = () => {
                 width={96}
                 height={96}
                 loading="eager"
-                maxWidth={300}
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
                 alt="UN Sustainable Development Goals (SDG) Logo"

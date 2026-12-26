@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* Metric-matched local fallbacks to prevent CLS when Google Fonts swap in */
+@font-face {
+  font-family: "Space Grotesk Fallback";
+  src: local("Arial");
+  size-adjust: 93.72%;
+  ascent-override: 98.4%;
+  descent-override: 29.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  size-adjust: 107.4%;
+  ascent-override: 90.2%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
+
 @theme {
   --color-valo-bg: #0f1923;
   --color-valo-dark: #1c2835;
@@ -7,8 +26,8 @@
   --color-valo-red: #ff4655;
   --color-valo-gray: #383e44;
   
-  --font-display: "Space Grotesk", sans-serif;
-  --font-sans: "Inter", sans-serif;
+  --font-display: "Space Grotesk", "Space Grotesk Fallback", sans-serif;
+  --font-sans: "Inter", "Inter Fallback", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 }
 

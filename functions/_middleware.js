@@ -1,5 +1,58 @@
 const PROD_HOST = "greenovationclubmsit.pages.dev";
 
+const LLMS_TXT = `# Greenovation Club MSIT
+
+> Official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology (MSIT), Kolkata, West Bengal, India. Established in 2023, the club leads clean air campus initiatives, sustainable engineering workshops, waste-to-wonder exhibitions, and ecological drives.
+
+## Site Overview
+
+- Website: https://greenovationclubmsit.pages.dev/
+- Organization: Greenovation Club MSIT (Meghnad Saha Institute of Technology)
+- Location: Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota, Kolkata, West Bengal 700150, India
+- Email: greenovationclub@msit.edu.in
+- Sitemap: https://greenovationclubmsit.pages.dev/sitemap.xml
+
+## Key Pages
+
+- [Home](https://greenovationclubmsit.pages.dev/): Club overview, mission statement, faculty advisors, and founding members.
+- [Events & Workshops](https://greenovationclubmsit.pages.dev/events): Sustainability events, clean air campus initiatives, eco-festivals, and green-tech workshops hosted at MSIT Kolkata.
+- [Achievements & Milestones](https://greenovationclubmsit.pages.dev/achievements): Environmental awards, campus sustainability milestones, and student eco-innovation recognitions.
+- [Team & Faculty Members](https://greenovationclubmsit.pages.dev/members): Faculty advisors, founding leads, core executives, and alumni driving the club.
+- [Media Gallery & Publications](https://greenovationclubmsit.pages.dev/gallery): Event photography, annual sustainability reports, and eco-innovation magazines.
+- [Join / Registration](https://greenovationclubmsit.pages.dev/register): Membership intake and registration information for students interested in sustainable engineering and green-tech.
+- [Contact](https://greenovationclubmsit.pages.dev/contact): Campus HQ address, email, and official social media channels.
+
+## Official Profiles
+
+- [LinkedIn](https://www.linkedin.com/company/greenovation-club-meghnad-saha-institute-of-technology/)
+- [Instagram](https://www.instagram.com/greenovation_msit/)
+- [YouTube](https://www.youtube.com/@GreenovationClubofMSIT)
+
+## Agentic Resource Discovery
+
+- [ARD Manifest](https://greenovationclubmsit.pages.dev/.well-known/ard.json): Machine-readable Agentic Resource Discovery manifest (currently no public MCP or A2A agent endpoints are exposed).
+`;
+
+const ARD_MANIFEST = JSON.stringify(
+  {
+    specVersion: "0.91",
+    host: {
+      displayName: "Greenovation Club MSIT",
+      identifier: "did:web:greenovationclubmsit.pages.dev",
+    },
+    entries: [],
+  },
+  null,
+  2
+);
+
+function withNoIndexIfNonProd(headers, isProd) {
+  if (!isProd) {
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
+  return headers;
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const host = url.hostname.toLowerCase();
@@ -15,6 +68,36 @@ export async function onRequest(context) {
         "Cache-Control": "public, max-age=3600",
       },
     });
+  }
+
+  // Always serve /llms.txt with proper text/plain content type (avoid SPA HTML fallback)
+  if (url.pathname === "/llms.txt") {
+    const headers = withNoIndexIfNonProd(
+      new Headers({
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+      }),
+      isProd
+    );
+    return new Response(LLMS_TXT, { status: 200, headers });
+  }
+
+  // Always serve ARD manifests directly so dot-directories are never dropped or turned into HTML
+  if (
+    url.pathname === "/.well-known/ard.json" ||
+    url.pathname === "/.well-known/ai-catalog.json"
+  ) {
+    const headers = withNoIndexIfNonProd(
+      new Headers({
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+      }),
+      isProd
+    );
+    return new Response(ARD_MANIFEST, { status: 200, headers });
   }
 
   const response = await context.next();

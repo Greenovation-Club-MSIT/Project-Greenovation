@@ -114,7 +114,7 @@ export const Navbar: React.FC = () => {
               width={32}
               height={32}
               loading="eager"
-              maxWidth={128}
+              maxWidth={64}
               showLoader={false}
               className="w-full h-full object-contain"
             />

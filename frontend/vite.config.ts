@@ -327,8 +327,11 @@ function seoStaticPreRenderPlugin(): Plugin {
             `  <script id="gcmsit-events-jsonld" type="application/ld+json">${eventsJsonLd}</script>\n  </head>`
           );
         }
-        // Inject visible, dark-themed semantic HTML inside #root (zero cloaking risk; replaced seamlessly when React mounts)
-        const preHtml = `<div style="min-height:100vh;background:#0f1923;color:#e2e8f0;padding:48px 24px;max-width:960px;margin:0 auto;font-family:Inter,system-ui,sans-serif;line-height:1.6;">${fallbackForRoute(route.path)}</div>`;
+        // Inject visible, dark-themed semantic HTML inside #root matching Hero framing to avoid hydration layout shift
+        const preHtml =
+          route.path === '/'
+            ? `<div style="min-height:100vh;background:#0f1923;color:#e2e8f0;padding:80px 24px 48px;display:flex;flex-direction:column;justify-content:center;max-width:1280px;margin:0 auto;font-family:Inter,'Inter Fallback',system-ui,sans-serif;line-height:1.6;">${fallbackForRoute(route.path)}</div>`
+            : `<div style="min-height:100vh;background:#0f1923;color:#e2e8f0;padding:96px 24px 48px;max-width:1280px;margin:0 auto;font-family:Inter,'Inter Fallback',system-ui,sans-serif;line-height:1.6;">${fallbackForRoute(route.path)}</div>`;
         html = html.replace('<div id="root"></div>', `<div id="root">${preHtml}</div>`);
         return html;
       };
