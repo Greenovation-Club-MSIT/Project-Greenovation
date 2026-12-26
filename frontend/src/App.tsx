@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -7,16 +7,17 @@ import { BackgroundParticles } from './components/layout/BackgroundParticles';
 import { initGlobalGlitchHover } from './utils/glitchHover';
 import { initCloudinaryConfig } from './utils/cloudinary';
 import { initSubmissionAuthLifecycle } from './utils/submissionAuth';
+import { RouteSeo } from './utils/seo';
 
-// Pages
+// Pages (HomePage eager for instant LCP; secondary routes code-split)
 import { HomePage } from './pages/HomePage';
-import { EventsPage } from './pages/EventsPage';
-import { EventRegisterPage } from './pages/EventRegisterPage';
-import { AchievementsPage } from './pages/AchievementsPage';
-import { MembersPage } from './pages/MembersPage';
-import { GalleryPage } from './pages/GalleryPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { ContactPage } from './pages/ContactPage';
+const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })));
+const EventRegisterPage = lazy(() => import('./pages/EventRegisterPage').then((m) => ({ default: m.EventRegisterPage })));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })));
+const MembersPage = lazy(() => import('./pages/MembersPage').then((m) => ({ default: m.MembersPage })));
+const GalleryPage = lazy(() => import('./pages/GalleryPage').then((m) => ({ default: m.GalleryPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then((m) => ({ default: m.ContactPage })));
 
 const TooltipRenderer = () => {
   const [tooltip, setTooltip] = React.useState<{ text: string, x: number, y: number, isTop: boolean } | null>(null);
@@ -183,6 +184,7 @@ export default function App() {
 
   return (
     <Router>
+      <RouteSeo />
       <ScrollToTop />
       <div className="min-h-screen selection:bg-valo-green selection:text-valo-bg flex flex-col relative">
         <BackgroundParticles />
@@ -190,16 +192,18 @@ export default function App() {
         <Navbar />
         
         <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/events" element={<EventsPage />} />
-            <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
-            <Route path="/achievements" element={<AchievementsPage />} />
-            <Route path="/members" element={<MembersPage />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-          </Routes>
+          <Suspense fallback={<div className="min-h-screen" />}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/events" element={<EventsPage />} />
+              <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
+              <Route path="/achievements" element={<AchievementsPage />} />
+              <Route path="/members" element={<MembersPage />} />
+              <Route path="/gallery" element={<GalleryPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+            </Routes>
+          </Suspense>
         </main>
 
         <Footer />

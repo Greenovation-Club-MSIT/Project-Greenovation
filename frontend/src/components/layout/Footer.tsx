@@ -12,7 +12,7 @@ export const Footer: React.FC = () => {
   return (
     <footer id="contact" className="bg-valo-bg pt-24 pb-12 relative overflow-hidden">
       {/* Visual background details */}
-      <div className="absolute bottom-0 right-0 p-12 opacity-5 pointer-events-none select-none font-mono text-8xl md:text-[180px] font-bold text-white/10 italic leading-none">
+      <div aria-hidden="true" className="absolute bottom-0 right-0 p-12 opacity-5 pointer-events-none select-none font-mono text-8xl md:text-[180px] font-bold text-white/10 italic leading-none">
         GREEN
       </div>
 
@@ -35,18 +35,19 @@ export const Footer: React.FC = () => {
             </div>
             <div className="flex gap-4 mt-auto">
               {[
-                { Icon: Youtube, url: contact.youtube },
-                { Icon: Instagram, url: contact.instagram },
-                { Icon: Linkedin, url: contact.linkedin }
-              ].filter(({ url }) => Boolean(url)).map(({ Icon, url }, i) => (
+                { Icon: Youtube, url: contact.youtube, label: 'Greenovation Club MSIT on YouTube' },
+                { Icon: Instagram, url: contact.instagram, label: 'Greenovation Club MSIT on Instagram' },
+                { Icon: Linkedin, url: contact.linkedin, label: 'Greenovation Club MSIT on LinkedIn' }
+              ].filter(({ url }) => Boolean(url)).map(({ Icon, url, label }, i) => (
                 <a
                   key={i}
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={label}
                   className="w-10 h-10 border border-white/10 flex items-center justify-center hover:bg-valo-green hover:text-valo-bg hover:border-valo-green transition-all clip-path-valo hover:scale-105"
                 >
-                  <Icon size={18} />
+                  <Icon size={18} aria-hidden="true" />
                 </a>
               ))}
             </div>
@@ -54,7 +55,7 @@ export const Footer: React.FC = () => {
 
           <div className="flex md:justify-center">
             <div className="text-left">
-              <h4 className="text-sm font-mono uppercase tracking-[0.4em] text-white/40 mb-8">Navigation</h4>
+              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/50 mb-8">Navigation</h2>
               <ul className="space-y-4">
                 {[
                   { name: 'Missions', href: '/events'},
@@ -75,12 +76,12 @@ export const Footer: React.FC = () => {
 
           <div className="flex flex-col justify-between h-full">
             <div>
-              <h4 className="text-sm font-mono uppercase tracking-[0.4em] text-white/40 mb-8">Base Coordinates</h4>
+              <h2 className="text-sm font-mono uppercase tracking-[0.4em] text-white/50 mb-8">Base Coordinates</h2>
               <ul className="space-y-6">
                 <li className="flex items-start gap-4">
                   <Mail size={18} className="text-valo-green mt-1 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-mono text-white/40 uppercase mb-1">Email</p>
+                    <p className="text-[10px] font-mono text-white/50 uppercase mb-1">Email</p>
                     <a 
                       href={`mailto:${contact.email}`} 
                       target="_blank" 
@@ -95,7 +96,7 @@ export const Footer: React.FC = () => {
                   <li className="flex items-start gap-4">
                     <MapPin size={18} className="text-valo-green mt-1 shrink-0" />
                     <div>
-                      <p className="text-[10px] font-mono text-white/40 uppercase mb-1">HQ Address</p>
+                      <p className="text-[10px] font-mono text-white/50 uppercase mb-1">HQ Address</p>
                       <p className="font-sans font-medium text-xs sm:text-sm text-white/90">
                         {contact.location}
                       </p>
@@ -122,7 +123,9 @@ export const Footer: React.FC = () => {
             © 2026 Greenovation Club // Designed for the Frontline.
           </p>
           <button
+            type="button"
             onClick={scrollToTop}
+            aria-label="Scroll back to top"
             className="flex items-center gap-2 group text-[10px] font-mono uppercase tracking-widest text-white/60 hover:text-white transition-colors"
           >
             Terminal Top <ArrowUp size={14} className="group-hover:-translate-y-1 transition-transform" />

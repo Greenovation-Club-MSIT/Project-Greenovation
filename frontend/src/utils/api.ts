@@ -18,31 +18,50 @@ export function getTrustedNowMs(): number {
   return Date.now() + serverClockOffsetMs;
 }
 
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
 export async function fetchCollectionData<T>(
   collection: string,
   staticJsonPath: string
 ): Promise<T> {
-  const backendBase = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
-  const tryBackend = Boolean(backendBase) || import.meta.env.DEV;
+  const requestKey = `${collection}|${staticJsonPath}`;
+  const existing = inFlightRequests.get(requestKey);
+  if (existing) {
+    return existing as Promise<T>;
+  }
 
-  if (tryBackend) {
-    try {
-      const res = await fetch(`${backendBase}/api/${collection}`, { cache: 'no-store' });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        syncClockFromHeaders(res.headers);
-        return (await res.json()) as T;
+  const requestPromise = (async (): Promise<T> => {
+    const backendBase = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
+    const tryBackend = Boolean(backendBase) || import.meta.env.DEV;
+
+    if (tryBackend) {
+      try {
+        const res = await fetch(`${backendBase}/api/${collection}`, { cache: 'no-store' });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          syncClockFromHeaders(res.headers);
+          return (await res.json()) as T;
+        }
+      } catch {
+        // Backend server offline or unreachable — fall back to static JSON
       }
-    } catch {
-      // Backend server offline or unreachable — fall back to static JSON
     }
-  }
 
-  const staticRes = await fetch(staticJsonPath, { cache: 'no-store' });
-  if (!staticRes.ok) {
-    throw new Error(`Failed to fetch ${staticJsonPath} (${staticRes.status})`);
-  }
-  syncClockFromHeaders(staticRes.headers);
-  return (await staticRes.json()) as T;
+    const staticRes = await fetch(staticJsonPath, { cache: 'no-store' });
+    if (!staticRes.ok) {
+      throw new Error(`Failed to fetch ${staticJsonPath} (${staticRes.status})`);
+    }
+    syncClockFromHeaders(staticRes.headers);
+    return (await staticRes.json()) as T;
+  })();
+
+  inFlightRequests.set(requestKey, requestPromise);
+  requestPromise.finally(() => {
+    if (inFlightRequests.get(requestKey) === requestPromise) {
+      inFlightRequests.delete(requestKey);
+    }
+  });
+
+  return requestPromise;
 }
 

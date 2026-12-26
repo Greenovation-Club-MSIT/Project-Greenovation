@@ -84,8 +84,9 @@ export const Hero: React.FC = () => {
           </h1>
 
           <p className="text-gray-400 text-lg max-w-lg mb-10 leading-relaxed font-sans">
-            Greenovation Club is a hub for environmental pioneers. We blend futuristic
-            design with real-world sustainability to create a greener tomorrow today.
+            Greenovation Club MSIT is the official sustainability and green-tech student club at
+            Meghnad Saha Institute of Technology, Kolkata — blending sustainable engineering with
+            real-world environmental action.
           </p>
 
           <div className="flex flex-wrap gap-4">
@@ -119,10 +120,16 @@ export const Hero: React.FC = () => {
             <div className="w-4/5 h-4/5 bg-white rounded-full shadow-2xl relative overflow-hidden flex items-center justify-center border-4 border-valo-green/50">
               <CloudImage
                 src="/assets/logo.png"
-                maxWidth={900}
+                width={500}
+                height={500}
+                loading="eager"
+                fetchPriority="high"
+                maxWidth={500}
+                srcSetWidths={[360, 500]}
+                sizes="360px"
                 showLoader={false}
                 className="w-[calc(100%-17px)] h-[calc(100%-17px)] relative translate-y-[5px] translate-x-[1px] object-contain scale-[1.18] hover:scale-[1.28] transition-transform duration-500"
-                alt="Greenovation Club Logo"
+                alt="Greenovation Club MSIT — Official Sustainability Club Logo"
               />
             </div>
             {/* Top Right / Orbiting Bubble 1 (SwitchOn Logo) */}
@@ -140,10 +147,15 @@ export const Hero: React.FC = () => {
             >
               <CloudImage
                 src="/assets/switchon_logo.png"
-                maxWidth={300}
+                width={96}
+                height={96}
+                loading="eager"
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
-                alt="SwitchOn Logo"
+                alt="SwitchOn Foundation Sustainability Partner Logo"
               />
             </motion.div>
             {/* Bottom Left / Orbiting Bubble 2 (IIC Logo) */}
@@ -161,10 +173,15 @@ export const Hero: React.FC = () => {
             >
               <CloudImage
                 src="/assets/iic_logo.png"
-                maxWidth={300}
+                width={96}
+                height={96}
+                loading="eager"
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
-                alt="IIC Logo"
+                alt="Institution's Innovation Council (IIC) MSIT Logo"
               />
             </motion.div>
             {/* Orbiting Bubble 3 (MSIT Logo) */}
@@ -182,10 +199,15 @@ export const Hero: React.FC = () => {
             >
               <CloudImage
                 src="/assets/msit_logo.png"
-                maxWidth={300}
+                width={96}
+                height={96}
+                loading="eager"
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
-                alt="MSIT Logo"
+                alt="Meghnad Saha Institute of Technology (MSIT) Kolkata Logo"
               />
             </motion.div>
             {/* Orbiting Bubble 4 (SDG Logo) */}
@@ -203,10 +225,15 @@ export const Hero: React.FC = () => {
             >
               <CloudImage
                 src="/assets/sdg_logo.png"
-                maxWidth={300}
+                width={96}
+                height={96}
+                loading="eager"
+                maxWidth={160}
+                srcSetWidths={[96, 160]}
+                sizes="96px"
                 showLoader={false}
                 className="w-full h-full object-contain p-2"
-                alt="SDG Logo"
+                alt="UN Sustainable Development Goals (SDG) Logo"
               />
             </motion.div>
           </div>

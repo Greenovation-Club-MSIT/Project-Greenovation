@@ -82,10 +82,301 @@ function galleryAutoLoaderPlugin(): Plugin {
   };
 }
 
+function escapeHtmlAttr(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function seoStaticPreRenderPlugin(): Plugin {
+  const SITE_URL = 'https://greenovationclubmsit.pages.dev';
+  const OG_IMAGE = `${SITE_URL}/assets/og-image.png`;
+  const ROUTES = [
+    {
+      path: '/',
+      title: 'Greenovation Club MSIT | Eco-Innovation Club Kolkata',
+      description:
+        'Official sustainability and green tech club at Meghnad Saha Institute of Technology, Kolkata. Explore campus eco-drives, clean air initiatives, and events.',
+      keywords:
+        'Greenovation Club MSIT, Greenovation MSIT, Meghnad Saha Institute of Technology sustainability club, MSIT Kolkata eco club, green tech club Kolkata',
+      priority: '1.0',
+      changefreq: 'weekly',
+    },
+    {
+      path: '/events',
+      title: 'Events & Workshops | Greenovation Club MSIT Kolkata',
+      description:
+        'Discover sustainability events, clean air campus initiatives, eco-festivals, and green tech workshops hosted by Greenovation Club at MSIT Kolkata.',
+      keywords:
+        'Greenovation Club MSIT events, MSIT Kolkata eco club workshops, clean air campus initiatives Kolkata, sustainable engineering MSIT',
+      priority: '0.9',
+      changefreq: 'weekly',
+    },
+    {
+      path: '/achievements',
+      title: 'Achievements & Milestones | Greenovation Club MSIT',
+      description:
+        'Explore environmental awards, campus sustainability milestones, and student green-tech achievements led by Greenovation Club at MSIT Kolkata.',
+      keywords:
+        'Greenovation MSIT achievements, environmental innovation student club MSIT, MSIT Kolkata eco club awards, sustainability milestones',
+      priority: '0.8',
+      changefreq: 'monthly',
+    },
+    {
+      path: '/members',
+      title: 'Team & Faculty Members | Greenovation Club MSIT',
+      description:
+        'Meet the faculty advisors, founding leads, core executives, and alumni driving environmental innovation at Greenovation Club, MSIT Kolkata campus.',
+      keywords:
+        'Greenovation Club MSIT members, MSIT Kolkata eco club team, Meghnad Saha Institute of Technology sustainability club leads',
+      priority: '0.8',
+      changefreq: 'monthly',
+    },
+    {
+      path: '/gallery',
+      title: 'Media Gallery & Publications | Greenovation MSIT',
+      description:
+        'Browse photos, annual sustainability reports, and eco-innovation magazines published by Greenovation Club at Meghnad Saha Institute of Technology.',
+      keywords:
+        'Greenovation MSIT gallery, eco club magazine MSIT Kolkata, sustainability annual report Meghnad Saha Institute of Technology',
+      priority: '0.8',
+      changefreq: 'monthly',
+    },
+    {
+      path: '/register',
+      title: 'Join Greenovation Club | MSIT Kolkata Registration',
+      description:
+        'Apply to join Greenovation Club MSIT and collaborate on sustainable engineering, green tech projects, and clean air campus initiatives in Kolkata.',
+      keywords:
+        'join Greenovation Club MSIT, MSIT Kolkata eco club registration, green tech club Kolkata membership, environmental innovation student club MSIT',
+      priority: '0.9',
+      changefreq: 'weekly',
+    },
+    {
+      path: '/contact',
+      title: 'Contact Greenovation Club | MSIT Kolkata Eco Club',
+      description:
+        'Connect with Greenovation Club at Meghnad Saha Institute of Technology, Anandapur, Kolkata. Reach us via email, LinkedIn, Instagram, or YouTube.',
+      keywords:
+        'contact Greenovation Club MSIT, MSIT Kolkata sustainability club email, Meghnad Saha Institute of Technology eco club address',
+      priority: '0.7',
+      changefreq: 'monthly',
+    },
+  ];
+
+  const readJson = (fileName: string) => {
+    try {
+      const p = path.resolve(__dirname, 'public/data', fileName);
+      if (!fs.existsSync(p)) return null;
+      return JSON.parse(fs.readFileSync(p, 'utf-8'));
+    } catch {
+      return null;
+    }
+  };
+
+  const toMs = (t: number) => (t < 10_000_000_000 ? t * 1000 : t);
+
+  return {
+    name: 'vite-plugin-seo-prerender',
+    closeBundle() {
+      const distDir = path.resolve(__dirname, 'dist');
+      const indexHtmlPath = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) return;
+
+      const template = fs.readFileSync(indexHtmlPath, 'utf-8');
+      const today = new Date().toISOString().slice(0, 10);
+      const eventsData = readJson('events.json');
+      const events = Array.isArray(eventsData) ? eventsData : (Array.isArray(eventsData?.events) ? eventsData.events : []);
+      const achievements = Array.isArray(readJson('achievements.json')) ? readJson('achievements.json') : [];
+      const members = Array.isArray(readJson('members.json')) ? readJson('members.json') : [];
+      const magazines = Array.isArray(readJson('magazines.json')) ? readJson('magazines.json') : [];
+      const siteConfig = readJson('site_config.json') || {};
+      const contact = siteConfig.contact || {};
+
+      // Build Event JSON-LD for /events
+      const eventsJsonLd = events.length
+        ? JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            name: 'Greenovation Club MSIT Events & Workshops',
+            itemListElement: events.map((ev: any, idx: number) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              item: {
+                '@type': 'Event',
+                name: ev.title,
+                description: ev.description || ev.longDescription || '',
+                startDate: ev.startTime ? new Date(toMs(ev.startTime)).toISOString() : undefined,
+                endDate: ev.endTime ? new Date(toMs(ev.endTime)).toISOString() : undefined,
+                eventStatus: 'https://schema.org/EventScheduled',
+                eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+                location: {
+                  '@type': 'Place',
+                  name: ev.location || 'Meghnad Saha Institute of Technology, Kolkata',
+                  address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: 'Kolkata',
+                    addressRegion: 'West Bengal',
+                    postalCode: '700150',
+                    addressCountry: 'IN',
+                  },
+                },
+                image: ev.image
+                  ? String(ev.image).startsWith('http')
+                    ? ev.image
+                    : `${SITE_URL}${String(ev.image).startsWith('/') ? '' : '/'}${ev.image}`
+                  : OG_IMAGE,
+                organizer: {
+                  '@type': 'Organization',
+                  name: 'Greenovation Club MSIT',
+                  url: `${SITE_URL}/`,
+                },
+              },
+            })),
+          })
+        : '';
+
+      const navHtml = `<nav aria-label="Primary Navigation"><a href="/">Home</a> · <a href="/events">Events</a> · <a href="/achievements">Achievements</a> · <a href="/members">Members</a> · <a href="/gallery">Gallery</a> · <a href="/register">Register</a> · <a href="/contact">Contact</a></nav>`;
+
+      const fallbackForRoute = (routePath: string): string => {
+        if (routePath === '/events') {
+          const items = events
+            .map(
+              (ev: any) =>
+                `<article><h2>${escapeHtmlAttr(ev.title)}</h2><p>${escapeHtmlAttr(ev.description || '')}</p><p>${escapeHtmlAttr(ev.location || 'MSIT Campus, Kolkata')}</p></article>`
+            )
+            .join('');
+          return `<header>${navHtml}</header><main><h1>Active Missions — Events &amp; Workshops</h1><p>Sustainability events, clean air campus initiatives, and green tech workshops by Greenovation Club at Meghnad Saha Institute of Technology, Kolkata.</p>${items}</main>`;
+        }
+        if (routePath === '/achievements') {
+          const items = achievements
+            .map(
+              (a: any) =>
+                `<article><h2>${escapeHtmlAttr(a.title)}</h2><p>${escapeHtmlAttr(a.description || '')}</p></article>`
+            )
+            .join('');
+          return `<header>${navHtml}</header><main><h1>Sector Records — Achievements &amp; Milestones</h1><p>Environmental awards and sustainability milestones by Greenovation Club MSIT.</p>${items}</main>`;
+        }
+        if (routePath === '/members') {
+          const items = members
+            .slice(0, 60)
+            .map((m: any) => `<li>${escapeHtmlAttr(m.name)}${m.role ? ` — ${escapeHtmlAttr(m.role)}` : ''}</li>`)
+            .join('');
+          return `<header>${navHtml}</header><main><h1>The Vanguard — Team &amp; Faculty Members</h1><p>Faculty advisors, founders, core team, and alumni of Greenovation Club at MSIT Kolkata.</p><ul>${items}</ul></main>`;
+        }
+        if (routePath === '/gallery') {
+          const items = magazines
+            .map(
+              (mg: any) =>
+                `<article><h2>${escapeHtmlAttr(mg.title)}</h2><p>${escapeHtmlAttr(mg.description || '')}</p></article>`
+            )
+            .join('');
+          return `<header>${navHtml}</header><main><h1>Publications &amp; Visual Archive</h1><p>Annual reports, sustainability magazines, and campus eco-drive photography from Greenovation Club MSIT.</p>${items}</main>`;
+        }
+        if (routePath === '/register') {
+          return `<header>${navHtml}</header><main><h1>Personnel Intake — Join Greenovation Club MSIT</h1><p>Apply to join Greenovation Club at Meghnad Saha Institute of Technology, Kolkata and collaborate on sustainable engineering, eco-innovation, and green-tech initiatives.</p></main>`;
+        }
+        if (routePath === '/contact') {
+          return `<header>${navHtml}</header><main><h1>Comms Relay — Contact Greenovation Club MSIT</h1><p>Meghnad Saha Institute of Technology, Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota, Kolkata, West Bengal 700150.</p><p>Email: ${escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in')}</p></main>`;
+        }
+        // Home
+        return `<header>${navHtml}</header><main><h1>Leading the Future of Eco-Action — Greenovation Club MSIT</h1><p>Greenovation Club MSIT is the official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology, Kolkata. We lead clean air campus initiatives, sustainable engineering workshops, waste-to-wonder exhibitions, and ecological drives.</p><section><h2>About Greenovation Club MSIT</h2><p>Established in 2023 at MSIT Kolkata, the club empowers students to turn environmental ideas into tangible community action.</p></section></main><footer><p>Greenovation Club MSIT — Meghnad Saha Institute of Technology, Kolkata, West Bengal 700150 · ${escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in')}</p></footer>`;
+      };
+
+      const renderRouteHtml = (route: (typeof ROUTES)[number]): string => {
+        const canonical = route.path === '/' ? `${SITE_URL}/` : `${SITE_URL}${route.path}`;
+        let html = template;
+        html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(route.title)}</title>`);
+        html = html.replace(
+          /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+          `<meta name="description" content="${escapeHtmlAttr(route.description)}" />`
+        );
+        html = html.replace(
+          /<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i,
+          `<meta name="keywords" content="${escapeHtmlAttr(route.keywords)}" />`
+        );
+        html = html.replace(
+          /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+          `<link rel="canonical" href="${canonical}" />`
+        );
+        html = html.replace(
+          /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+          `<meta property="og:title" content="${escapeHtmlAttr(route.title)}" />`
+        );
+        html = html.replace(
+          /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+          `<meta property="og:description" content="${escapeHtmlAttr(route.description)}" />`
+        );
+        html = html.replace(
+          /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+          `<meta property="og:url" content="${canonical}" />`
+        );
+        html = html.replace(
+          /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+          `<meta name="twitter:title" content="${escapeHtmlAttr(route.title)}" />`
+        );
+        html = html.replace(
+          /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+          `<meta name="twitter:description" content="${escapeHtmlAttr(route.description)}" />`
+        );
+        if (route.path === '/events' && eventsJsonLd) {
+          html = html.replace(
+            '</head>',
+            `  <script id="gcmsit-events-jsonld" type="application/ld+json">${eventsJsonLd}</script>\n  </head>`
+          );
+        }
+        // Inject visible, dark-themed semantic HTML inside #root matching Hero framing to avoid hydration layout shift
+        const preHtml =
+          route.path === '/'
+            ? `<div style="min-height:100vh;background:#0f1923;color:#e2e8f0;padding:80px 24px 48px;display:flex;flex-direction:column;justify-content:center;max-width:1280px;margin:0 auto;font-family:Inter,'Inter Fallback',system-ui,sans-serif;line-height:1.6;">${fallbackForRoute(route.path)}</div>`
+            : `<div style="min-height:100vh;background:#0f1923;color:#e2e8f0;padding:96px 24px 48px;max-width:1280px;margin:0 auto;font-family:Inter,'Inter Fallback',system-ui,sans-serif;line-height:1.6;">${fallbackForRoute(route.path)}</div>`;
+        html = html.replace('<div id="root"></div>', `<div id="root">${preHtml}</div>`);
+        return html;
+      };
+
+      for (const route of ROUTES) {
+        const rendered = renderRouteHtml(route);
+        if (route.path === '/') {
+          fs.writeFileSync(indexHtmlPath, rendered, 'utf-8');
+        } else {
+          const outDir = path.join(distDir, route.path.replace(/^\/+/, ''));
+          fs.mkdirSync(outDir, { recursive: true });
+          fs.writeFileSync(path.join(outDir, 'index.html'), rendered, 'utf-8');
+        }
+      }
+
+      // Generate sitemap.xml in both dist/ and public/
+      const sitemapXml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...ROUTES.map((r) => {
+          const loc = r.path === '/' ? `${SITE_URL}/` : `${SITE_URL}${r.path}`;
+          return [
+            '  <url>',
+            `    <loc>${loc}</loc>`,
+            `    <lastmod>${today}</lastmod>`,
+            `    <changefreq>${r.changefreq}</changefreq>`,
+            `    <priority>${r.priority}</priority>`,
+            '  </url>',
+          ].join('\n');
+        }),
+        '</urlset>',
+        '',
+      ].join('\n');
+
+      fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf-8');
+      fs.writeFileSync(path.resolve(__dirname, 'public/sitemap.xml'), sitemapXml, 'utf-8');
+      console.log(`[seo-prerender] Generated ${ROUTES.length} pre-rendered HTML routes + sitemap.xml`);
+    },
+  };
+}
+
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
-    plugins: [galleryAutoLoaderPlugin(), react(), tailwindcss()],
+    plugins: [galleryAutoLoaderPlugin(), seoStaticPreRenderPlugin(), react(), tailwindcss()],
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
     },

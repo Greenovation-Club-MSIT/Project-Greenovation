@@ -10,9 +10,11 @@ import {
 
 export interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   maxWidth?: number;
+  srcSetWidths?: number[];
   cloudinaryQuality?: CloudinaryTransformOptions['quality'];
   showLoader?: boolean;
   showLoaderLabel?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 /**
@@ -23,10 +25,16 @@ export interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElemen
 export const CloudImage: React.FC<CloudImageProps> = ({
   src,
   maxWidth,
+  srcSetWidths,
   cloudinaryQuality = 'auto:best' as CloudinaryTransformOptions['quality'],
   showLoader = true,
   showLoaderLabel,
   className = '',
+  loading = 'lazy',
+  decoding = 'async',
+  fetchPriority,
+  sizes,
+  srcSet,
   onLoad,
   onError,
   ...rest
@@ -49,6 +57,19 @@ export const CloudImage: React.FC<CloudImageProps> = ({
   }, [src, cloudinaryOn]);
 
   const resolvedSrc = !useFallback && cloudinarySrc ? cloudinarySrc : localFallback;
+  const resolvedSrcSet =
+    srcSet ??
+    (!useFallback && cloudinarySrc && srcSetWidths?.length
+      ? Array.from(new Set<number>(srcSetWidths))
+          .filter((w) => Number.isFinite(w) && w > 0)
+          .sort((a, b) => a - b)
+          .map((w) => {
+            const url = getCloudinaryUrl(src, { maxWidth: w, quality: cloudinaryQuality });
+            return url ? `${url} ${w}w` : null;
+          })
+          .filter(Boolean)
+          .join(', ') || undefined
+      : undefined);
 
   useEffect(() => {
     if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
@@ -127,6 +148,11 @@ export const CloudImage: React.FC<CloudImageProps> = ({
       <img
         ref={imgRef}
         src={resolvedSrc}
+        srcSet={resolvedSrcSet}
+        sizes={resolvedSrcSet ? sizes : undefined}
+        loading={loading}
+        decoding={decoding}
+        {...(fetchPriority ? { fetchPriority } : {})}
         onLoad={handleLoad}
         onError={handleError}
         className={`${className}${showLoader && isLoading ? ' opacity-0' : ''}`}

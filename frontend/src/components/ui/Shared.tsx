@@ -8,6 +8,7 @@ interface SectionHeaderProps {
   subtitle?: string;
   icon?: LucideIcon;
   coordinates?: string;
+  as?: 'h1' | 'h2';
 }
 
 const defaultCoordinatesByNumber: Record<string, string> = {
@@ -116,8 +117,9 @@ export const GlitchText: React.FC<{ text: string; className?: string }> = ({ tex
   );
 };
 
-export const SectionHeader: React.FC<SectionHeaderProps> = ({ number, title, subtitle, icon: Icon, coordinates }) => {
+export const SectionHeader: React.FC<SectionHeaderProps> = ({ number, title, subtitle, icon: Icon, coordinates, as = 'h2' }) => {
   const resolvedCoordinates = coordinates || defaultCoordinatesByNumber[number] || 'SEC://22.508°N 88.406°E';
+  const HeadingTag = as;
 
   return (
     <div className="relative mb-12">
@@ -143,9 +145,9 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({ number, title, sub
               {Icon && <Icon size={16} className="text-valo-green md:w-5 md:h-5" />}
               <span className="text-valo-green font-mono text-xs md:text-sm tracking-[0.2em] uppercase">{subtitle || 'Initiative'}</span>
             </div>
-            <h2 className="text-2xl sm:text-4xl md:text-6xl font-display font-bold uppercase tracking-tight leading-none break-words">
+            <HeadingTag className="text-2xl sm:text-4xl md:text-6xl font-display font-bold uppercase tracking-tight leading-none break-words">
               {title}
-            </h2>
+            </HeadingTag>
           </motion.div>
         </div>
 

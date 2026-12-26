@@ -772,6 +772,7 @@ export const AchievementsSection: React.FC = () => {
           title="Sector Records" 
           subtitle="Achievements & Chronicles" 
           icon={Trophy}
+          as="h1"
         />
 
         {/* PC View: Scroll Down Tactical Indicator */}

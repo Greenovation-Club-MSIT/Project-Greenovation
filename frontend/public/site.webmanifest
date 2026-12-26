@@ -1,0 +1,25 @@
+{
+  "name": "Greenovation Club MSIT",
+  "short_name": "Greenovation",
+  "description": "Official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology, Kolkata.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1923",
+  "theme_color": "#16ff8d",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

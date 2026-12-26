@@ -59,6 +59,7 @@ export const RegistrationSection: React.FC = () => {
           title="Personnel Intake"
           subtitle="Registration"
           icon={UserPlus}
+          as="h1"
         />
 
         <div className="bg-[#0b1411] p-10 md:p-16 clip-path-valo valo-border relative overflow-hidden">

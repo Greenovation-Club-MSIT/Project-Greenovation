@@ -9,6 +9,7 @@ import { HumanAuthModal } from '../ui/HumanAuthModal';
 import { valoAudio } from '../../utils/audio';
 import { fetchCollectionData, getTrustedNowMs } from '../../utils/api';
 import { getStoredFormSession } from '../../utils/submissionAuth';
+import { SITE_URL, setDynamicJsonLd } from '../../utils/seo';
 
 const toMilliseconds = (timestamp: number): number => {
   return timestamp < 10000000000 ? timestamp * 1000 : timestamp;
@@ -81,6 +82,43 @@ export const EventsSection: React.FC = () => {
         setCurrentTime(getTrustedNowMs());
         const normalized = Array.isArray(data) ? data : (Array.isArray(data?.events) ? data.events : []);
         setEvents(normalized);
+        if (normalized.length > 0) {
+          setDynamicJsonLd('gcmsit-events-jsonld', {
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            name: 'Greenovation Club MSIT Events & Workshops',
+            itemListElement: normalized.map((ev, idx) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              item: {
+                '@type': 'Event',
+                name: ev.title,
+                description: ev.description || ev.longDescription || '',
+                startDate: new Date(toMilliseconds(ev.startTime)).toISOString(),
+                endDate: new Date(toMilliseconds(ev.endTime)).toISOString(),
+                eventStatus: 'https://schema.org/EventScheduled',
+                eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+                location: {
+                  '@type': 'Place',
+                  name: ev.location || 'Meghnad Saha Institute of Technology, Kolkata',
+                  address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: 'Kolkata',
+                    addressRegion: 'West Bengal',
+                    postalCode: '700150',
+                    addressCountry: 'IN',
+                  },
+                },
+                image: ev.image ? (ev.image.startsWith('http') ? ev.image : `${SITE_URL}${ev.image.startsWith('/') ? '' : '/'}${ev.image}`) : `${SITE_URL}/assets/og-image.png`,
+                organizer: {
+                  '@type': 'Organization',
+                  name: 'Greenovation Club MSIT',
+                  url: `${SITE_URL}/`,
+                },
+              },
+            })),
+          });
+        }
       })
       .catch(err => console.error('Error fetching events data:', err));
 
@@ -217,7 +255,7 @@ export const EventsSection: React.FC = () => {
   const renderEventCard = (event: Event) => {
     const dateStr = formatEventDate(event.startTime, event.endTime);
     return (
-      <div
+      <article
         className="group cursor-pointer w-full select-none"
         onClick={() => {
           if (isDraggingRef.current) return;
@@ -227,7 +265,7 @@ export const EventsSection: React.FC = () => {
         <div className="relative aspect-[4/5] overflow-hidden clip-path-valo bg-valo-dark">
           <CloudImage 
             src={event.image} 
-            alt={event.title}
+            alt={`${event.title} — Greenovation Club MSIT event`}
             maxWidth={900}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-70 group-hover:opacity-100"
             referrerPolicy="no-referrer"
@@ -244,14 +282,14 @@ export const EventsSection: React.FC = () => {
               {event.title}
             </h3>
             <div className="flex items-center gap-4 text-xs font-mono text-white/40">
-              <span className="flex items-center gap-1"><MapPin size={12} /> {event.location}</span>
+              <span className="flex items-center gap-1"><MapPin size={12} aria-hidden="true" /> {event.location}</span>
             </div>
           </div>
 
           {/* Hover Border Accent */}
           <div className="absolute inset-0 border-r-2 border-valo-green/0 group-hover:border-valo-green/50 transition-all" />
         </div>
-      </div>
+      </article>
     );
   };
 
@@ -263,6 +301,7 @@ export const EventsSection: React.FC = () => {
           title="Active Missions" 
           subtitle="Events & Operations"
           icon={Calendar}
+          as="h1"
         />
 
         {/* Filters */}

@@ -1,6 +1,70 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+
 /index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/events
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/achievements
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/members
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/gallery
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/register
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/contact
   Cache-Control: no-cache, no-store, must-revalidate
 
 /data/*
   Cache-Control: no-cache, no-store, must-revalidate
 
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/site.webmanifest
+  Cache-Control: public, max-age=86400
+
+/images/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/sounds/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/robots.txt
+  Cache-Control: public, max-age=86400
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=86400
+
+/.well-known/ard.json
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/.well-known/ai-catalog.json
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
