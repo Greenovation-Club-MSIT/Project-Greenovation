@@ -48,6 +48,8 @@ jobs:
             echo "Syncing $file from production..."
             curl -fsSL "https://greenovationclubmsit.pages.dev/data/${file}" -o "frontend/public/data/${file}"
           done
+          echo "Syncing results.json from production (optional)..."
+          curl -fsSL "https://greenovationclubmsit.pages.dev/data/results.json" -o "frontend/public/data/results.json" || echo "No live results.json yet; keeping repo copy."
 
       - name: Sync Cloudinary assets (optional)
         continue-on-error: true

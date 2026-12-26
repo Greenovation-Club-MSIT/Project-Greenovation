@@ -16,6 +16,7 @@ $DataFiles = @(
     "gallery.json",
     "magazines.json",
     "members.json",
+    "results.json",
     "site_config.json"
 )
 
