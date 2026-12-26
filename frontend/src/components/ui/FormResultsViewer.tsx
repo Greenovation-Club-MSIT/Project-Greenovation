@@ -42,52 +42,73 @@ export const FormResultsViewer: React.FC<FormResultsViewerProps> = ({ scope, fal
     let active = true;
     setLoading(true);
     setError('');
-    smartApiFetch(`/api/forms/public-results?scope=${encodeURIComponent(scope)}`, { method: 'GET' })
-      .then(async ({ res }) => {
-        const json = await res.json().catch(() => ({}));
-        if (!active) return;
-        if (!res.ok) {
-          setError(json.error || 'Results are currently unavailable.');
-          setData(null);
-          return;
-        }
-        const payload = json as PublicResultsPayload;
-        const missingCounts = payload.questions?.some((q) =>
-          q.rankings?.some((r) => typeof r.count !== 'number')
-        );
-        if (missingCounts) {
-          try {
-            const { res: cntRes } = await smartApiFetch(
-              `/api/polls/results?scope=${encodeURIComponent(scope)}`,
-              { method: 'GET' }
-            );
-            if (cntRes.ok) {
-              const cntJson = await cntRes.json().catch(() => null);
-              const resultsMap = (cntJson?.results || {}) as Record<string, Record<string, number>>;
-              payload.questions = payload.questions.map((q) => {
-                const qCounts = resultsMap[q.label] || {};
-                return {
-                  ...q,
-                  rankings: q.rankings.map((r) => ({
-                    ...r,
-                    count: typeof r.count === 'number' ? r.count : Number(qCounts[r.option] ?? 0),
-                  })),
-                };
-              });
-            }
-          } catch {
-            // Keep rankings visible even if count lookup fails
+
+    const loadResults = async () => {
+      // 1. Fast path: load static published snapshot from Cloudflare Pages CDN (/data/results.json)
+      try {
+        const staticRes = await fetch('/data/results.json', { cache: 'no-store' });
+        if (staticRes.ok) {
+          const allResults = (await staticRes.json().catch(() => null)) as Record<string, PublicResultsPayload> | null;
+          const cached = allResults && typeof allResults === 'object' ? allResults[scope] : null;
+          if (cached && Array.isArray(cached.questions)) {
+            if (!active) return;
+            setData(cached);
+            return;
           }
         }
-        if (!active) return;
-        setData(payload);
-      })
+      } catch {
+        // Static snapshot missing or unreadable — fall back to backend API below
+      }
+
+      // 2. Fallback: fetch live published results from backend (e.g., before static publish completes)
+      const { res } = await smartApiFetch(`/api/forms/public-results?scope=${encodeURIComponent(scope)}`, { method: 'GET' });
+      const json = await res.json().catch(() => ({}));
+      if (!active) return;
+      if (!res.ok) {
+        setError(json.error || 'Results are currently unavailable.');
+        setData(null);
+        return;
+      }
+      const payload = json as PublicResultsPayload;
+      const missingCounts = payload.questions?.some((q) =>
+        q.rankings?.some((r) => typeof r.count !== 'number')
+      );
+      if (missingCounts) {
+        try {
+          const { res: cntRes } = await smartApiFetch(
+            `/api/polls/results?scope=${encodeURIComponent(scope)}`,
+            { method: 'GET' }
+          );
+          if (cntRes.ok) {
+            const cntJson = await cntRes.json().catch(() => null);
+            const resultsMap = (cntJson?.results || {}) as Record<string, Record<string, number>>;
+            payload.questions = payload.questions.map((q) => {
+              const qCounts = resultsMap[q.label] || {};
+              return {
+                ...q,
+                rankings: q.rankings.map((r) => ({
+                  ...r,
+                  count: typeof r.count === 'number' ? r.count : Number(qCounts[r.option] ?? 0),
+                })),
+              };
+            });
+          }
+        } catch {
+          // Keep rankings visible even if count lookup fails
+        }
+      }
+      if (!active) return;
+      setData(payload);
+    };
+
+    loadResults()
       .catch(() => {
         if (active) setError('Unable to reach server for published results.');
       })
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };

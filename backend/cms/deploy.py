@@ -246,6 +246,15 @@ def sync_from_live_target(target: str, triggered_by: str) -> dict:
         except Exception as err:
             errors.append(f"{col_name}: {err}")
 
+    # Also sync static published poll/vote results snapshot if present
+    try:
+        res_data = fetch_live_json(f"{base_url}/data/results.json?_t={int(time.time())}")
+        if isinstance(res_data, dict):
+            write_data_file("results.json", res_data, track_change=False)
+            synced_files.append("results")
+    except Exception:
+        pass
+
     set_pending_changes(False)
     return {
         "success": len(errors) == 0,
@@ -571,7 +580,7 @@ def _run_prod_to_test_sync(triggered_by: str) -> None:
                 })
             return
 
-        for file_name in VALID_COLLECTIONS.values():
+        for file_name in (*VALID_COLLECTIONS.values(), "results.json"):
             p = FRONTEND_DATA_DIR / file_name
             if p.exists():
                 backup_files[file_name] = p.read_bytes()

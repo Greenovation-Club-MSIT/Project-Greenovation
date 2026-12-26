@@ -468,6 +468,11 @@ def site_config_route():
             "contact": next_contact,
         }
         write_data_file("site_config.json", updated_config)
+        if "recruitment" in body and isinstance(body["recruitment"], dict):
+            _sync_static_results_snapshot(
+                "recruitment",
+                bool(next_rec.get("showResultsAfterEnd")) and not bool(next_rec.get("isOpen")),
+            )
         set_pending_changes(True)
 
         target = get_deployment_target()
@@ -687,20 +692,7 @@ def get_form_admin_analytics():
     return json_response(200, stats)
 
 
-@collections_bp.route("/api/forms/public-results", methods=["GET"])
-def get_public_form_results():
-    scope = str(request.args.get("scope") or "recruitment").strip()
-    stats = _compute_scope_analytics(scope, use_live_request=True)
-    if not stats:
-        return error_response(404, "Form not found.")
-    if scope.startswith("events:"):
-        if not stats.get("resultsPublished"):
-            return error_response(403, "Vote results have not been published yet.")
-    elif not stats["showResultsAfterEnd"]:
-        return error_response(403, "Results viewing is not enabled for this form.")
-    if not stats["isEnded"]:
-        return error_response(403, "Results will be visible only after the form deadline ends.")
-
+def _build_public_results_payload(stats: dict) -> dict:
     poll_questions = [q for q in stats["questionStats"] if q.get("isPoll")]
     target_questions = poll_questions or [q for q in stats["questionStats"] if q.get("isChoice")]
 
@@ -724,16 +716,51 @@ def get_public_form_results():
         }
         for q in target_questions
     ]
-    return json_response(
-        200,
-        {
-            "scope": stats["scope"],
-            "heading": stats["heading"],
-            "notice": stats["notice"],
-            "ended": True,
-            "questions": public_questions,
-        },
-    )
+    return {
+        "scope": stats["scope"],
+        "heading": stats["heading"],
+        "notice": stats["notice"],
+        "ended": True,
+        "publishedAt": utc_now().isoformat(),
+        "questions": public_questions,
+    }
+
+
+def _sync_static_results_snapshot(scope: str, should_publish: bool) -> bool:
+    """Stores or removes a scope's public rankings snapshot in frontend/public/data/results.json."""
+    existing = read_data_file("results.json")
+    all_results = dict(existing) if isinstance(existing, dict) else {}
+
+    if should_publish:
+        stats = _compute_scope_analytics(scope, use_live_request=False)
+        if not stats or not stats.get("isEnded"):
+            return False
+        all_results[scope] = _build_public_results_payload(stats)
+        write_data_file("results.json", all_results)
+        return True
+
+    if scope in all_results:
+        all_results.pop(scope, None)
+        write_data_file("results.json", all_results)
+        return True
+    return False
+
+
+@collections_bp.route("/api/forms/public-results", methods=["GET"])
+def get_public_form_results():
+    scope = str(request.args.get("scope") or "recruitment").strip()
+    stats = _compute_scope_analytics(scope, use_live_request=True)
+    if not stats:
+        return error_response(404, "Form not found.")
+    if scope.startswith("events:"):
+        if not stats.get("resultsPublished"):
+            return error_response(403, "Vote results have not been published yet.")
+    elif not stats["showResultsAfterEnd"]:
+        return error_response(403, "Results viewing is not enabled for this form.")
+    if not stats["isEnded"]:
+        return error_response(403, "Results will be visible only after the form deadline ends.")
+
+    return json_response(200, _build_public_results_payload(stats))
 
 
 @collections_bp.route("/api/polls/results", methods=["GET"])
@@ -970,6 +997,7 @@ def publish_event_vote_results(event_id: str):
 
     updated_payload = items if is_bare_array else {**current_data, list_key: items}
     write_data_file("events.json", updated_payload)
+    _sync_static_results_snapshot(f"events:{event_id}", publish_flag)
     set_pending_changes(True)
 
     settings_col.update_one(
@@ -1426,6 +1454,8 @@ def collection_crud(collection_name: str, item_id: str | None = None):
 
         updated_payload = items if is_bare_array else {**current_data, list_key: items}
         write_data_file(file_name, updated_payload)
+        if collection_name == "events":
+            _sync_static_results_snapshot(f"events:{item_id}", False)
         set_pending_changes(True)
         return json_response(200, {"message": "Item deleted. Click Publish to push live.", "removedFiles": removed_files})
 

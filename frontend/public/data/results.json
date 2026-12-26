@@ -1,0 +1,212 @@
+{
+  "events:e_1797175247283": {
+    "scope": "events:e_1797175247283",
+    "heading": "VOTE FOR POPULAR CHOICE AWARD",
+    "notice": "Fill up your full name. One can vote maximum 3 people.",
+    "ended": true,
+    "questions": [
+      {
+        "id": "q_1797503899100_965",
+        "label": "Select your favourite handicrafts",
+        "type": "poll",
+        "isChoice": true,
+        "isPoll": true,
+        "image": "",
+        "rankings": [
+          {
+            "rank": 1,
+            "option": "GCMSIT-28 - Prakriti's Mahadev – A Divine Creation from Waste",
+            "count": 409,
+            "image": "/images/forms/GCMSIT-28_1797521532817_6b13ec9a.jpeg"
+          },
+          {
+            "rank": 2,
+            "option": "GCMSIT-32 - PISTA SHELL CRAFT",
+            "count": 340,
+            "image": "/images/forms/GCMSIT-32_1797509487546_7b322953.png"
+          },
+          {
+            "rank": 3,
+            "option": "GCMSIT-19 - A Moment of Simplicity",
+            "count": 320,
+            "image": "/images/forms/19_1797527819690_0338cce5.jpeg"
+          },
+          {
+            "rank": 4,
+            "option": "GCMSIT-12 - Newspaper flower vase",
+            "count": 245,
+            "image": "/images/forms/GCMSIT-12_1797505816313_bf57975c.jpg"
+          },
+          {
+            "rank": 5,
+            "option": "GCMSIT-06 - Glow of Sustainability – A Recycled Hurricane Lantern of Waste",
+            "count": 209,
+            "image": "/images/forms/GCMSIT-06_1797506287543_929a22f8.jpg"
+          },
+          {
+            "rank": 6,
+            "option": "GCMSIT-11 - Handmade flower bouquet",
+            "count": 208,
+            "image": "/images/forms/GCMSIT-11_1797505803115_41f24cfe.jpg"
+          },
+          {
+            "rank": 7,
+            "option": "GCMSIT-03 - Totoro Pen Stand",
+            "count": 171,
+            "image": "/images/forms/GCMSIT-03_1797505694591_67933eef.jpg"
+          },
+          {
+            "rank": 8,
+            "option": "GCMSIT-05 - Diet coke M416",
+            "count": 150,
+            "image": "/images/forms/GCMSIT05_1797505737526_acfd00c8.jpg"
+          },
+          {
+            "rank": 9,
+            "option": "GCMSIT-16 - Pen holder",
+            "count": 142,
+            "image": "/images/forms/GCMSIT-16_1797505851711_c0d0a8ff.jpg"
+          },
+          {
+            "rank": 10,
+            "option": "GCMSIT-22 - The paper Bird",
+            "count": 136,
+            "image": "/images/forms/GCMSIT-22_1797505898408_665f86c0.jpg"
+          },
+          {
+            "rank": 11,
+            "option": "GCMSIT-25 - Flower Vase",
+            "count": 133,
+            "image": "/images/forms/GCMSIT-25_1797505928464_96b049ad.jpeg"
+          },
+          {
+            "rank": 12,
+            "option": "GCMSIT-21 - The Wishing Well",
+            "count": 129,
+            "image": "/images/forms/GCMSIT-21_1797505890488_f8727ea9.jpg"
+          },
+          {
+            "rank": 13,
+            "option": "GCMSIT-15 - Palanquin",
+            "count": 116,
+            "image": "/images/forms/GCMSIT-15_1797505843023_202fa81d.jpg"
+          },
+          {
+            "rank": 14,
+            "option": "GCMSIT-31 - Kaleidoscope",
+            "count": 116,
+            "image": "/images/forms/GCMSIT-31_1797508065176_ebdab051.jpeg"
+          },
+          {
+            "rank": 15,
+            "option": "GCMSIT-30 - Mini Ferris wheel",
+            "count": 114,
+            "image": "/images/forms/GCMSIT-30_1797505981984_762aafa5.jpg"
+          },
+          {
+            "rank": 16,
+            "option": "GCMSIT-18 - Wall hanging to carry small tools",
+            "count": 113,
+            "image": "/images/forms/GCMSIT-18_1797505864415_e3208ebf.jpg"
+          },
+          {
+            "rank": 17,
+            "option": "GCMSIT-01 - Showpiece from a bottle",
+            "count": 107,
+            "image": "/images/forms/1_1797527812969_ffe05f8a.jpeg"
+          },
+          {
+            "rank": 18,
+            "option": "GCMSIT-10 - A Flower Vase - made from waste materials",
+            "count": 87,
+            "image": "/images/forms/GCMSIT-10_1797505793663_48cd6011.jpg"
+          },
+          {
+            "rank": 19,
+            "option": "GCMSIT-24 - Tea cups and bougainvillea",
+            "count": 85,
+            "image": "/images/forms/GCMSIT-24_1797505917887_b7a51f5b.jpg"
+          },
+          {
+            "rank": 20,
+            "option": "GCMSIT-27 - Peacock flower vase",
+            "count": 83,
+            "image": "/images/forms/GCMSIT-27_1797505944078_68ca9ffe.jpg"
+          },
+          {
+            "rank": 21,
+            "option": "GCMSIT-02 - শ্যামা রূপ (Goddess Kali)",
+            "count": 81,
+            "image": "/images/forms/GCMSIT-02_1797506256915_c0888a94.jpg"
+          },
+          {
+            "rank": 22,
+            "option": "GCMSIT-20 - Jar lamp",
+            "count": 80,
+            "image": "/images/forms/GCMSIT-20_1797505881231_4fdd5f00.jpg"
+          },
+          {
+            "rank": 23,
+            "option": "GCMSIT-07 - Coconut shell plant holder",
+            "count": 72,
+            "image": "/images/forms/GCMSIT-07_1797505759792_685a44c9.jpg"
+          },
+          {
+            "rank": 24,
+            "option": "GCMSIT-09 - Lotus shaped lamp using plastic containers",
+            "count": 71,
+            "image": "/images/forms/GCMSIT-09_1797505785395_79274b0b.jpg"
+          },
+          {
+            "rank": 25,
+            "option": "GCMSIT-29 - Wall hanger and swan paint",
+            "count": 70,
+            "image": "/images/forms/GCMSIT-29_1797505971202_064c6cc6.jpg"
+          },
+          {
+            "rank": 26,
+            "option": "GCMSIT-26 - Midnight Bloom Pen Holder",
+            "count": 59,
+            "image": "/images/forms/GCMSIT-26_1797505936543_b1a8984a.jpg"
+          },
+          {
+            "rank": 27,
+            "option": "GCMSIT-14 - Eco-RATH (Recycled Automotive Toy from Household-waste)",
+            "count": 55,
+            "image": "/images/forms/GCMSIT-14_1797505829642_419902d3.jpg"
+          },
+          {
+            "rank": 28,
+            "option": "GCMSIT-08 - Doll",
+            "count": 51,
+            "image": "/images/forms/GCMSIT-08_1797505774583_e458f8e7.jpg"
+          },
+          {
+            "rank": 29,
+            "option": "GCMSIT-23 - Pages reimagined",
+            "count": 45,
+            "image": "/images/forms/GCMSIT-23_1797505907518_fa422f35.jpg"
+          },
+          {
+            "rank": 30,
+            "option": "GCMSIT-13 - Pen,pencil holder",
+            "count": 42,
+            "image": "/images/forms/GCMSIT-13_1797505822149_c67473a1.jpg"
+          },
+          {
+            "rank": 31,
+            "option": "GCMSIT-04 - The bear face",
+            "count": 41,
+            "image": "/images/forms/GCMSIT-04_1797505705085_383522ae.jpg"
+          },
+          {
+            "rank": 32,
+            "option": "GCMSIT-17 - Paper vase and flower",
+            "count": 33,
+            "image": "/images/forms/GCMSIT-17_1797506304557_61eb03a5.jpg"
+          }
+        ]
+      }
+    ]
+  }
+}
