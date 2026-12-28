@@ -1,6 +1,64 @@
 const PROD_HOST = "greenovationclubmsit.pages.dev";
 const INDEXNOW_KEY = "7bd1d568586247539b6de1e833a7a76f";
 
+const KNOWN_SPA_ROUTES = new Set([
+  "/",
+  "/events",
+  "/events/",
+  "/achievements",
+  "/achievements/",
+  "/members",
+  "/members/",
+  "/gallery",
+  "/gallery/",
+  "/register",
+  "/register/",
+  "/contact",
+  "/contact/",
+]);
+const EVENT_REGISTER_ROUTE_RE = /^\/events\/[^/]+\/register\/?$/i;
+const STATIC_PREFIXES = [
+  "/api/",
+  "/data/",
+  "/assets/",
+  "/images/",
+  "/pdfs/",
+  "/sounds/",
+  "/.well-known/",
+];
+const STATIC_FILES = new Set([
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+  "/site.webmanifest",
+  "/favicon.ico",
+  `/${INDEXNOW_KEY}.txt`,
+]);
+
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 Page Not Found | Greenovation Club MSIT</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <style>
+      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1923;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px}
+      .card{max-width:480px;border:1px solid rgba(22,255,141,.3);background:#1c2835;padding:40px 32px}
+      h1{margin:0 0 12px;color:#16ff8d;font-size:48px;letter-spacing:.05em}
+      p{margin:0 0 24px;color:#94a3b8;line-height:1.6}
+      a{display:inline-block;padding:12px 24px;background:#16ff8d;color:#0f1923;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:13px}
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>404</h1>
+      <p>The page you requested does not exist on the Greenovation Club MSIT website.</p>
+      <a href="/">Back to Home</a>
+    </main>
+  </body>
+</html>`;
+
 const LLMS_TXT = `# Greenovation Club MSIT
 
 > Official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology (MSIT), Kolkata, West Bengal, India. Established in 2023, the club leads clean air campus initiatives, sustainable engineering workshops, waste-to-wonder exhibitions, and ecological drives.
@@ -122,7 +180,38 @@ export async function onRequest(context) {
     return new Response(ARD_MANIFEST, { status: 200, headers });
   }
 
+  const path = url.pathname;
+  const isKnownRoute =
+    KNOWN_SPA_ROUTES.has(path) ||
+    EVENT_REGISTER_ROUTE_RE.test(path) ||
+    STATIC_FILES.has(path) ||
+    STATIC_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
+    /\.[a-z0-9]{1,8}$/i.test(path);
+
+  // Prevent Soft-404s: return a real HTTP 404 (noindex) for unknown non-route paths
+  if (!isKnownRoute) {
+    const notFoundHeaders = withNoIndexIfNonProd(
+      new Headers({
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-cache",
+      }),
+      isProd
+    );
+    return new Response(NOT_FOUND_HTML, { status: 404, headers: notFoundHeaders });
+  }
+
   const response = await context.next();
+  if (EVENT_REGISTER_ROUTE_RE.test(path)) {
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", isProd ? "noindex, follow" : "noindex, nofollow, noarchive");
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
   if (isProd) {
     return response;
   }
