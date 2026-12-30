@@ -210,6 +210,7 @@ function seoStaticPreRenderPlugin(): Plugin {
                 '@type': 'Event',
                 name: ev.title,
                 description: ev.description || ev.longDescription || '',
+                url: `${SITE_URL}/events`,
                 startDate: ev.startTime ? new Date(toMs(ev.startTime)).toISOString() : undefined,
                 endDate: ev.endTime ? new Date(toMs(ev.endTime)).toISOString() : undefined,
                 eventStatus: 'https://schema.org/EventScheduled',
@@ -219,6 +220,7 @@ function seoStaticPreRenderPlugin(): Plugin {
                   name: ev.location || 'Meghnad Saha Institute of Technology, Kolkata',
                   address: {
                     '@type': 'PostalAddress',
+                    streetAddress: 'Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota',
                     addressLocality: 'Kolkata',
                     addressRegion: 'West Bengal',
                     postalCode: '700150',
@@ -344,6 +346,21 @@ function seoStaticPreRenderPlugin(): Plugin {
           /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
           `<meta name="twitter:description" content="${escapeHtmlAttr(route.description)}" />`
         );
+        if (route.path !== '/') {
+          const label = route.path.replace(/^\/+/, '').replace(/^\w/, (c) => c.toUpperCase());
+          const breadcrumbJsonLd = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+              { '@type': 'ListItem', position: 2, name: label, item: canonical },
+            ],
+          });
+          html = html.replace(
+            '</head>',
+            `  <script id="gcmsit-breadcrumb-jsonld" type="application/ld+json">${breadcrumbJsonLd}</script>\n  </head>`
+          );
+        }
         if (route.path === '/events' && eventsJsonLd) {
           html = html.replace(
             '</head>',

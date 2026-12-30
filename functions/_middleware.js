@@ -43,18 +43,36 @@ const NOT_FOUND_HTML = `<!doctype html>
     <title>404 Page Not Found | Greenovation Club MSIT</title>
     <meta name="robots" content="noindex, nofollow" />
     <style>
-      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1923;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px}
-      .card{max-width:480px;border:1px solid rgba(22,255,141,.3);background:#1c2835;padding:40px 32px}
-      h1{margin:0 0 12px;color:#16ff8d;font-size:48px;letter-spacing:.05em}
-      p{margin:0 0 24px;color:#94a3b8;line-height:1.6}
-      a{display:inline-block;padding:12px 24px;background:#16ff8d;color:#0f1923;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:13px}
+      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1923;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+      .card{max-width:560px;width:100%;border:1px solid rgba(22,255,141,.3);background:#1c2835;padding:40px 32px;box-sizing:border-box}
+      .brand{margin:0 0 18px;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#16ff8d;font-weight:600}
+      h1{margin:0 0 8px;color:#fff;font-size:52px;letter-spacing:.05em;line-height:1}
+      h2{margin:0 0 14px;color:#e2e8f0;font-size:20px;font-weight:600}
+      p{margin:0 0 24px;color:#94a3b8;line-height:1.6;font-size:15px}
+      .cta{display:inline-block;padding:12px 26px;background:#16ff8d;color:#0f1923;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:13px;margin-bottom:28px}
+      nav{border-top:1px solid rgba(255,255,255,.1);padding-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 18px;font-size:13px}
+      nav a{color:#cbd5e1;text-decoration:none}
+      nav a:hover{color:#16ff8d;text-decoration:underline}
+      .help{margin:18px 0 0;font-size:12px;color:#64748b}
+      .help a{color:#16ff8d;text-decoration:none}
     </style>
   </head>
   <body>
     <main class="card">
+      <p class="brand">Greenovation Club MSIT</p>
       <h1>404</h1>
-      <p>The page you requested does not exist on the Greenovation Club MSIT website.</p>
-      <a href="/">Back to Home</a>
+      <h2>We couldn't find that page</h2>
+      <p>The link may be broken, outdated, or the page may have moved. Use the links below to get back on track.</p>
+      <a class="cta" href="/">Go to Homepage</a>
+      <nav aria-label="Popular pages">
+        <a href="/events">Events</a>
+        <a href="/achievements">Achievements</a>
+        <a href="/members">Members</a>
+        <a href="/gallery">Gallery</a>
+        <a href="/register">Register</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <p class="help">Still looking for something? Email <a href="mailto:greenovationclub@msit.edu.in">greenovationclub@msit.edu.in</a>.</p>
     </main>
   </body>
 </html>`;

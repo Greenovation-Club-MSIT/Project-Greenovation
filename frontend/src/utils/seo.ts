@@ -196,6 +196,19 @@ export const RouteSeo: React.FC = () => {
         robots: matched.robots,
         keywords: matched.keywords,
       });
+      if (normalized !== '/') {
+        const label = normalized.replace(/^\/+/, '').replace(/^\w/, (c) => c.toUpperCase());
+        setDynamicJsonLd('gcmsit-breadcrumb-jsonld', {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: label, item: `${SITE_URL}${normalized}` },
+          ],
+        });
+      } else {
+        setDynamicJsonLd('gcmsit-breadcrumb-jsonld', null);
+      }
       if (normalized !== '/events') {
         setDynamicJsonLd('gcmsit-events-jsonld', null);
       }
