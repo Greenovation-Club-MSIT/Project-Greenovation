@@ -146,7 +146,7 @@ export function applySeoMeta(meta: {
   upsertMeta('meta[name="description"]', { name: 'description' }, meta.description);
   upsertMeta('meta[name="robots"]', { name: 'robots' }, meta.robots || 'index, follow');
   if (meta.keywords) {
-    upsertMeta('meta[name="keywords"]', { name: 'keywords' }, meta.keywords);
+    // Intentionally omitted: modern search engines (Google & Bing) ignore meta keywords
   }
   upsertLink('canonical', canonicalUrl);
 
@@ -196,6 +196,19 @@ export const RouteSeo: React.FC = () => {
         robots: matched.robots,
         keywords: matched.keywords,
       });
+      if (normalized !== '/') {
+        const label = normalized.replace(/^\/+/, '').replace(/^\w/, (c) => c.toUpperCase());
+        setDynamicJsonLd('gcmsit-breadcrumb-jsonld', {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: label, item: `${SITE_URL}${normalized}` },
+          ],
+        });
+      } else {
+        setDynamicJsonLd('gcmsit-breadcrumb-jsonld', null);
+      }
       if (normalized !== '/events') {
         setDynamicJsonLd('gcmsit-events-jsonld', null);
       }
@@ -215,12 +228,11 @@ export const RouteSeo: React.FC = () => {
     }
 
     applySeoMeta({
-      title: ROUTE_SEO['/'].title,
-      description: ROUTE_SEO['/'].description,
-      canonicalPath: '/',
+      title: 'Page Not Found | Greenovation Club MSIT',
+      description: 'The requested page could not be found on the Greenovation Club MSIT website.',
+      canonicalPath: normalized,
       ogType: 'website',
-      robots: 'index, follow',
-      keywords: ROUTE_SEO['/'].keywords,
+      robots: 'noindex, nofollow',
     });
   }, [pathname]);
 

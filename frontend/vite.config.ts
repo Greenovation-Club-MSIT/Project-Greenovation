@@ -192,8 +192,10 @@ function seoStaticPreRenderPlugin(): Plugin {
       const achievements = Array.isArray(readJson('achievements.json')) ? readJson('achievements.json') : [];
       const members = Array.isArray(readJson('members.json')) ? readJson('members.json') : [];
       const magazines = Array.isArray(readJson('magazines.json')) ? readJson('magazines.json') : [];
+      const gallery = Array.isArray(readJson('gallery.json')) ? readJson('gallery.json') : [];
       const siteConfig = readJson('site_config.json') || {};
       const contact = siteConfig.contact || {};
+      const recruitment = siteConfig.recruitment || {};
 
       // Build Event JSON-LD for /events
       const eventsJsonLd = events.length
@@ -208,6 +210,7 @@ function seoStaticPreRenderPlugin(): Plugin {
                 '@type': 'Event',
                 name: ev.title,
                 description: ev.description || ev.longDescription || '',
+                url: `${SITE_URL}/events`,
                 startDate: ev.startTime ? new Date(toMs(ev.startTime)).toISOString() : undefined,
                 endDate: ev.endTime ? new Date(toMs(ev.endTime)).toISOString() : undefined,
                 eventStatus: 'https://schema.org/EventScheduled',
@@ -217,6 +220,7 @@ function seoStaticPreRenderPlugin(): Plugin {
                   name: ev.location || 'Meghnad Saha Institute of Technology, Kolkata',
                   address: {
                     '@type': 'PostalAddress',
+                    streetAddress: 'Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota',
                     addressLocality: 'Kolkata',
                     addressRegion: 'West Bengal',
                     postalCode: '700150',
@@ -273,16 +277,41 @@ function seoStaticPreRenderPlugin(): Plugin {
                 `<article><h2>${escapeHtmlAttr(mg.title)}</h2><p>${escapeHtmlAttr(mg.description || '')}</p></article>`
             )
             .join('');
-          return `<header>${navHtml}</header><main><h1>Publications &amp; Visual Archive</h1><p>Annual reports, sustainability magazines, and campus eco-drive photography from Greenovation Club MSIT.</p>${items}</main>`;
+          const photoCount = gallery.length;
+          return `<header>${navHtml}</header><main><h1>Publications &amp; Visual Archive</h1><p>Explore sustainability annual reports, student-authored eco-innovation magazines, and ${photoCount > 0 ? `${photoCount} curated ` : ''}photographs documenting campus eco-drives, tree plantation initiatives, waste-to-wonder exhibitions, and environmental workshops by Greenovation Club at Meghnad Saha Institute of Technology, Kolkata.</p><section><h2>Magazines &amp; Reports</h2>${items}</section><section><h2>Campus Photo Archive</h2><p>Highlights from Prakriti, Clean Air Initiative, Handicrafts Using Waste Materials, Eco Conscious Fest, Innovate 2.0, and club orientation sessions at MSIT Kolkata.</p></section></main>`;
         }
         if (routePath === '/register') {
-          return `<header>${navHtml}</header><main><h1>Personnel Intake — Join Greenovation Club MSIT</h1><p>Apply to join Greenovation Club at Meghnad Saha Institute of Technology, Kolkata and collaborate on sustainable engineering, eco-innovation, and green-tech initiatives.</p></main>`;
+          const statusLine = recruitment.isOpen
+            ? 'Applications are currently open for MSIT students.'
+            : (recruitment.notice || 'Recruitment window is currently closed. Check back for our next intake cycle.');
+          return `<header>${navHtml}</header><main><h1>Personnel Intake — Join Greenovation Club MSIT</h1><p>Apply to join Greenovation Club at Meghnad Saha Institute of Technology, Kolkata and collaborate with fellow students on sustainable engineering, eco-innovation, and green-tech initiatives.</p><section><h2>Intake Status</h2><p>${escapeHtmlAttr(statusLine)}</p></section><section><h2>Core Focus Domains</h2><ul><li>Renewable Energy &amp; Green Technology R&amp;D</li><li>Waste Management &amp; Upcycling Initiatives</li><li>Urban Farming &amp; Campus Biodiversity</li><li>Clean Air Awareness, Policy &amp; Community Outreach</li></ul></section></main>`;
         }
         if (routePath === '/contact') {
-          return `<header>${navHtml}</header><main><h1>Comms Relay — Contact Greenovation Club MSIT</h1><p>Meghnad Saha Institute of Technology, Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota, Kolkata, West Bengal 700150.</p><p>Email: ${escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in')}</p></main>`;
+          const socialLinks = [
+            contact.linkedin ? `<a href="${escapeHtmlAttr(contact.linkedin)}">LinkedIn</a>` : '',
+            contact.instagram ? `<a href="${escapeHtmlAttr(contact.instagram)}">Instagram</a>` : '',
+            contact.youtube ? `<a href="${escapeHtmlAttr(contact.youtube)}">YouTube</a>` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          const email = escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in');
+          const loc = escapeHtmlAttr(
+            contact.location ||
+              'Meghnad Saha Institute of Technology, Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota, Kolkata, West Bengal 700150'
+          );
+          return `<header>${navHtml}</header><main><h1>Comms Relay — Contact Greenovation Club MSIT</h1><p>Connect with Greenovation Club — the official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology (MSIT), Kolkata.</p><section><h2>Base Coordinates</h2><p><strong>HQ Address:</strong> ${loc}</p><p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p></section>${socialLinks ? `<section><h2>Official Channels</h2><p>${socialLinks}</p></section>` : ''}</main>`;
         }
         // Home
-        return `<header>${navHtml}</header><main><h1>Leading the Future of Eco-Action — Greenovation Club MSIT</h1><p>Greenovation Club MSIT is the official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology, Kolkata. We lead clean air campus initiatives, sustainable engineering workshops, waste-to-wonder exhibitions, and ecological drives.</p><section><h2>About Greenovation Club MSIT</h2><p>Established in 2023 at MSIT Kolkata, the club empowers students to turn environmental ideas into tangible community action.</p></section></main><footer><p>Greenovation Club MSIT — Meghnad Saha Institute of Technology, Kolkata, West Bengal 700150 · ${escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in')}</p></footer>`;
+        const facultyNames = members
+          .filter((m: any) => m.category === 'faculty' && m.name)
+          .map((m: any) => `<li>${escapeHtmlAttr(m.name)}${m.role ? ` — ${escapeHtmlAttr(m.role)}` : ''}</li>`)
+          .join('');
+        const founderNames = members
+          .filter((m: any) => m.legacy === 'founder' && m.name)
+          .map((m: any) => `<li>${escapeHtmlAttr(m.name)}</li>`)
+          .join('');
+        const homeEmail = escapeHtmlAttr(contact.email || 'greenovationclub@msit.edu.in');
+        return `<header>${navHtml}</header><main><h1>Leading the Future of Eco-Action — Greenovation Club MSIT</h1><p>Greenovation Club MSIT is the official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology, Kolkata — blending sustainable engineering with real-world environmental action.</p><section><h2>Rewriting the Eco-System Code</h2><p>The Greenovation Club transforms environmental ideas into tangible community actions. From engineering student-led innovations and sustainable tech prototypes to driving large-scale cleanliness and ecological drives, the club instills a proactive, forward-thinking mindset in its members.</p><p>Through real-world project deployments, collaborative workshops, and purposeful initiatives, students expand their networks, cultivate leadership abilities, and engineer sustainable solutions that contribute to the green progress of the nation.</p></section>${facultyNames ? `<section><h2>Faculty Unit</h2><ul>${facultyNames}</ul></section>` : ''}${founderNames ? `<section><h2>Founding Members</h2><ul>${founderNames}</ul></section>` : ''}</main><footer><p>Greenovation Club MSIT — Meghnad Saha Institute of Technology, Kolkata, West Bengal 700150 · <a href="mailto:${homeEmail}">${homeEmail}</a></p></footer>`;
       };
 
       const renderRouteHtml = (route: (typeof ROUTES)[number]): string => {
@@ -292,10 +321,6 @@ function seoStaticPreRenderPlugin(): Plugin {
         html = html.replace(
           /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
           `<meta name="description" content="${escapeHtmlAttr(route.description)}" />`
-        );
-        html = html.replace(
-          /<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i,
-          `<meta name="keywords" content="${escapeHtmlAttr(route.keywords)}" />`
         );
         html = html.replace(
           /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
@@ -321,6 +346,21 @@ function seoStaticPreRenderPlugin(): Plugin {
           /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
           `<meta name="twitter:description" content="${escapeHtmlAttr(route.description)}" />`
         );
+        if (route.path !== '/') {
+          const label = route.path.replace(/^\/+/, '').replace(/^\w/, (c) => c.toUpperCase());
+          const breadcrumbJsonLd = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+              { '@type': 'ListItem', position: 2, name: label, item: canonical },
+            ],
+          });
+          html = html.replace(
+            '</head>',
+            `  <script id="gcmsit-breadcrumb-jsonld" type="application/ld+json">${breadcrumbJsonLd}</script>\n  </head>`
+          );
+        }
         if (route.path === '/events' && eventsJsonLd) {
           html = html.replace(
             '</head>',
@@ -341,9 +381,10 @@ function seoStaticPreRenderPlugin(): Plugin {
         if (route.path === '/') {
           fs.writeFileSync(indexHtmlPath, rendered, 'utf-8');
         } else {
-          const outDir = path.join(distDir, route.path.replace(/^\/+/, ''));
-          fs.mkdirSync(outDir, { recursive: true });
-          fs.writeFileSync(path.join(outDir, 'index.html'), rendered, 'utf-8');
+          // Emit <route>.html (NOT <route>/index.html) so Cloudflare Pages serves /events with HTTP 200
+          // instead of 308-redirecting to /events/ and creating a canonical <-> redirect loop.
+          const slug = route.path.replace(/^\/+|\/+$/g, '');
+          fs.writeFileSync(path.join(distDir, `${slug}.html`), rendered, 'utf-8');
         }
       }
 

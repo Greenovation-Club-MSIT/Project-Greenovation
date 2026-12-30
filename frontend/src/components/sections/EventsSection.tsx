@@ -94,6 +94,7 @@ export const EventsSection: React.FC = () => {
                 '@type': 'Event',
                 name: ev.title,
                 description: ev.description || ev.longDescription || '',
+                url: `${SITE_URL}/events`,
                 startDate: new Date(toMilliseconds(ev.startTime)).toISOString(),
                 endDate: new Date(toMilliseconds(ev.endTime)).toISOString(),
                 eventStatus: 'https://schema.org/EventScheduled',
@@ -103,6 +104,7 @@ export const EventsSection: React.FC = () => {
                   name: ev.location || 'Meghnad Saha Institute of Technology, Kolkata',
                   address: {
                     '@type': 'PostalAddress',
+                    streetAddress: 'Behind Urbana Complex, Near Ruby General Hospital, Anandapur Rd, Uchhepota',
                     addressLocality: 'Kolkata',
                     addressRegion: 'West Bengal',
                     postalCode: '700150',

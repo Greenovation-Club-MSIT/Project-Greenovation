@@ -1,6 +1,82 @@
 const PROD_HOST = "greenovationclubmsit.pages.dev";
 const INDEXNOW_KEY = "7bd1d568586247539b6de1e833a7a76f";
 
+const KNOWN_SPA_ROUTES = new Set([
+  "/",
+  "/events",
+  "/events/",
+  "/achievements",
+  "/achievements/",
+  "/members",
+  "/members/",
+  "/gallery",
+  "/gallery/",
+  "/register",
+  "/register/",
+  "/contact",
+  "/contact/",
+]);
+const EVENT_REGISTER_ROUTE_RE = /^\/events\/[^/]+\/register\/?$/i;
+const STATIC_PREFIXES = [
+  "/api/",
+  "/data/",
+  "/assets/",
+  "/images/",
+  "/pdfs/",
+  "/sounds/",
+  "/.well-known/",
+];
+const STATIC_FILES = new Set([
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+  "/site.webmanifest",
+  "/favicon.ico",
+  `/${INDEXNOW_KEY}.txt`,
+]);
+
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 Page Not Found | Greenovation Club MSIT</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <style>
+      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1923;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+      .card{max-width:560px;width:100%;border:1px solid rgba(22,255,141,.3);background:#1c2835;padding:40px 32px;box-sizing:border-box}
+      .brand{margin:0 0 18px;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#16ff8d;font-weight:600}
+      h1{margin:0 0 8px;color:#fff;font-size:52px;letter-spacing:.05em;line-height:1}
+      h2{margin:0 0 14px;color:#e2e8f0;font-size:20px;font-weight:600}
+      p{margin:0 0 24px;color:#94a3b8;line-height:1.6;font-size:15px}
+      .cta{display:inline-block;padding:12px 26px;background:#16ff8d;color:#0f1923;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:13px;margin-bottom:28px}
+      nav{border-top:1px solid rgba(255,255,255,.1);padding-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 18px;font-size:13px}
+      nav a{color:#cbd5e1;text-decoration:none}
+      nav a:hover{color:#16ff8d;text-decoration:underline}
+      .help{margin:18px 0 0;font-size:12px;color:#64748b}
+      .help a{color:#16ff8d;text-decoration:none}
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <p class="brand">Greenovation Club MSIT</p>
+      <h1>404</h1>
+      <h2>We couldn't find that page</h2>
+      <p>The link may be broken, outdated, or the page may have moved. Use the links below to get back on track.</p>
+      <a class="cta" href="/">Go to Homepage</a>
+      <nav aria-label="Popular pages">
+        <a href="/events">Events</a>
+        <a href="/achievements">Achievements</a>
+        <a href="/members">Members</a>
+        <a href="/gallery">Gallery</a>
+        <a href="/register">Register</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <p class="help">Still looking for something? Email <a href="mailto:greenovationclub@msit.edu.in">greenovationclub@msit.edu.in</a>.</p>
+    </main>
+  </body>
+</html>`;
+
 const LLMS_TXT = `# Greenovation Club MSIT
 
 > Official sustainability, eco-innovation, and green-tech student club at Meghnad Saha Institute of Technology (MSIT), Kolkata, West Bengal, India. Established in 2023, the club leads clean air campus initiatives, sustainable engineering workshops, waste-to-wonder exhibitions, and ecological drives.
@@ -122,7 +198,38 @@ export async function onRequest(context) {
     return new Response(ARD_MANIFEST, { status: 200, headers });
   }
 
+  const path = url.pathname;
+  const isKnownRoute =
+    KNOWN_SPA_ROUTES.has(path) ||
+    EVENT_REGISTER_ROUTE_RE.test(path) ||
+    STATIC_FILES.has(path) ||
+    STATIC_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
+    /\.[a-z0-9]{1,8}$/i.test(path);
+
+  // Prevent Soft-404s: return a real HTTP 404 (noindex) for unknown non-route paths
+  if (!isKnownRoute) {
+    const notFoundHeaders = withNoIndexIfNonProd(
+      new Headers({
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-cache",
+      }),
+      isProd
+    );
+    return new Response(NOT_FOUND_HTML, { status: 404, headers: notFoundHeaders });
+  }
+
   const response = await context.next();
+  if (EVENT_REGISTER_ROUTE_RE.test(path)) {
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", isProd ? "noindex, follow" : "noindex, nofollow, noarchive");
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
   if (isProd) {
     return response;
   }

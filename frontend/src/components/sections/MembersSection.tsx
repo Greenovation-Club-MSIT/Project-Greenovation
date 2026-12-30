@@ -85,9 +85,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, hideDetails }) =
                     href={url} 
                     target="_blank" 
                     rel="noopener noreferrer" 
+                    aria-label={`${member.name} on ${platform}`}
                     className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/10 hover:border-valo-green hover:text-valo-green transition-all"
                   >
-                    <IconComponent size={14} />
+                    <IconComponent size={14} aria-hidden="true" />
                   </a>
                 );
               })}
